@@ -43,10 +43,6 @@ class BoardView @JvmOverloads constructor(
         color = Color.argb(0x55, 0x00, 0x80, 0x00)
         style = Paint.Style.FILL
     }
-    private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(0x88, 0x40, 0x40, 0x40)
-        style = Paint.Style.FILL
-    }
     private val piecePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         style = Paint.Style.FILL
@@ -181,8 +177,5 @@ class BoardView @JvmOverloads constructor(
                 canvas.drawText(ch.toString(), x, y, piecePaint)
             }
         }
-
-        val handle = 48 * resources.displayMetrics.density
-        canvas.drawRect(width - handle, height - handle, width.toFloat(), height.toFloat(), handlePaint)
     }
 }
