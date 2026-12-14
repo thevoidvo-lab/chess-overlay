@@ -35,20 +35,26 @@ class OverlayService : Service() {
     private var bottomHandle: TextView? = null
     private var miniIcon: TextView? = null
     private var lp: WindowManager.LayoutParams? = null
+    private var lockFabView: TextView? = null
+    private var lockFabParams: WindowManager.LayoutParams? = null
 
     private var density = 1f
     private var topBarPx = 0
     private var bottomPx = 0
     private var miniPx = 0
+    private var fabPx = 0
     private var minSize = 0
     private var maxSize = 0
+    private var baseFlags = 0
     private var currentBoardSize = 0
     private var isMinimized = false
+    private var isLocked = false
 
     override fun onCreate() {
         super.onCreate()
         prefs = getSharedPreferences("chess_overlay_prefs", MODE_PRIVATE)
         isMinimized = prefs.getBoolean("isMinimized", false)
+        isLocked = prefs.getBoolean("isLocked", false)
         createNotificationChannel()
         startForeground(notificationId, buildNotification())
     }
@@ -66,6 +72,7 @@ class OverlayService : Service() {
 
     override fun onDestroy() {
         removeOverlay()
+        removeLockFab()
         super.onDestroy()
     }
 
@@ -110,6 +117,7 @@ class OverlayService : Service() {
                 .putInt("y", it.y)
                 .putInt("sizePx", currentBoardSize)
                 .putBoolean("isMinimized", isMinimized)
+                .putBoolean("isLocked", isLocked)
                 .apply()
         }
     }
@@ -121,14 +129,17 @@ class OverlayService : Service() {
         topBarPx = (44 * density).toInt()
         bottomPx = (28 * density).toInt()
         miniPx = (48 * density).toInt()
+        fabPx = (36 * density).toInt()
         minSize = (160 * density).toInt()
         maxSize = (minOf(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels) * 0.9f).toInt()
+        baseFlags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
         currentBoardSize = prefs.getInt("sizePx", (320 * density).toInt()).coerceIn(minSize, maxSize)
 
         boardView = BoardView(this)
         val undoButton = makeControl("↶") { boardView?.undo() }
         val redoButton = makeControl("↷") { boardView?.redo() }
         val minimizeButton = makeControl("–") { setMinimized(!isMinimized, true) }
+        val lockButton = makeControl("🔒") { setLocked(true) }
         val closeButton = makeControl("✕") { stopSelf() }
 
         topBarView = LinearLayout(this).apply {
@@ -136,6 +147,7 @@ class OverlayService : Service() {
             addView(undoButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(redoButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(minimizeButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
+            addView(lockButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             val spacer = View(this@OverlayService)
             addView(spacer, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
             addView(closeButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
@@ -203,7 +215,7 @@ class OverlayService : Service() {
             currentBoardSize,
             normalHeight(),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            if (isLocked) baseFlags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE else baseFlags,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
@@ -218,7 +230,7 @@ class OverlayService : Service() {
         var initialX = 0
         var initialY = 0
         root.setOnTouchListener { _, event ->
-            if (isMinimized) return@setOnTouchListener false
+            if (isMinimized || isLocked) return@setOnTouchListener false
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     downRawX = event.rawX
@@ -231,6 +243,7 @@ class OverlayService : Service() {
                     params.x = initialX + (event.rawX - downRawX).toInt()
                     params.y = initialY + (event.rawY - downRawY).toInt()
                     windowManager.updateViewLayout(root, params)
+                    updateLockFabPosition()
                     true
                 }
                 MotionEvent.ACTION_UP -> {
@@ -259,6 +272,8 @@ class OverlayService : Service() {
             normalContent?.visibility = View.VISIBLE
             miniIcon?.visibility = View.GONE
         }
+        if (isLocked) showLockFab() else hideLockFab()
+        updateLockFabPosition()
     }
 
     private fun applySize(newSize: Int) {
@@ -269,6 +284,64 @@ class OverlayService : Service() {
             boardContainer?.layoutParams?.height = newSize
             boardContainer?.requestLayout()
             getSystemService(WindowManager::class.java).updateViewLayout(rootView, params)
+            updateLockFabPosition()
+        }
+    }
+
+    private fun setLocked(locked: Boolean) {
+        if (locked == isLocked) return
+        isLocked = locked
+        lp?.let { params ->
+            params.flags = if (locked) baseFlags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE else baseFlags
+            getSystemService(WindowManager::class.java).updateViewLayout(rootView, params)
+        }
+        if (locked) showLockFab() else hideLockFab()
+        savePrefs()
+    }
+
+    private fun showLockFab() {
+        if (lockFabView != null) return
+        val windowManager = getSystemService(WindowManager::class.java)
+        val fab = TextView(this).apply {
+            text = "🔓"
+            textSize = 18f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.argb(0xCC, 0x8B, 0x00, 0x00))
+            setOnClickListener { setLocked(false) }
+        }
+        val fabParams = WindowManager.LayoutParams(
+            fabPx,
+            fabPx,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+        }
+        lockFabView = fab
+        lockFabParams = fabParams
+        windowManager.addView(fab, fabParams)
+        updateLockFabPosition()
+    }
+
+    private fun hideLockFab() {
+        lockFabView?.let { view ->
+            getSystemService(WindowManager::class.java).removeView(view)
+        }
+        lockFabView = null
+        lockFabParams = null
+    }
+
+    private fun removeLockFab() = hideLockFab()
+
+    private fun updateLockFabPosition() {
+        val fab = lockFabView ?: return
+        val fabParams = lockFabParams ?: return
+        lp?.let { params ->
+            fabParams.x = params.x + params.width - fabPx
+            fabParams.y = params.y
+            getSystemService(WindowManager::class.java).updateViewLayout(fab, fabParams)
         }
     }
 
@@ -290,6 +363,7 @@ class OverlayService : Service() {
                     params.width = (startW + (targetW - startW) * f).toInt()
                     params.height = (startH + (targetH - startH) * f).toInt()
                     getSystemService(WindowManager::class.java).updateViewLayout(rootView, params)
+                    updateLockFabPosition()
                 }
                 addListener(object : AnimatorListenerAdapter() {
                     override fun onAnimationEnd(animation: Animator) {
@@ -314,6 +388,7 @@ class OverlayService : Service() {
             params.width = targetW
             params.height = targetH
             getSystemService(WindowManager::class.java).updateViewLayout(rootView, params)
+            updateLockFabPosition()
         }
         savePrefs()
     }
