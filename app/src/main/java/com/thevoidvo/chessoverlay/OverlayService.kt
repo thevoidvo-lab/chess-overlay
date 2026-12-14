@@ -10,14 +10,17 @@ import android.graphics.PixelFormat
 import android.os.IBinder
 import android.provider.Settings
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
-import android.widget.TextView
+import android.widget.FrameLayout
+import android.widget.ImageButton
 
 class OverlayService : Service() {
     private val channelId = "overlay_service"
     private val notificationId = 1001
-    private var overlayView: View? = null
+    private var rootView: View? = null
+    private var layoutParams: WindowManager.LayoutParams? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -30,7 +33,7 @@ class OverlayService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        showSimpleOverlay()
+        showBoardOverlay()
         return START_STICKY
     }
 
@@ -60,37 +63,81 @@ class OverlayService : Service() {
             .build()
     }
 
-    private fun showSimpleOverlay() {
-        if (overlayView != null) return
+    private fun showBoardOverlay() {
+        if (rootView != null) return
         val windowManager = getSystemService(WindowManager::class.java)
-        // Pakai View biasa dulu supaya tidak terkena crash ViewTreeLifecycleOwner
-        // saat ComposeView dipasang dari Service. Nanti papan Compose akan
-        // dipasang lewat mekanisme overlay yang punya LifecycleOwner sendiri.
-        val view = TextView(this).apply {
-            text = "Chess Manual Overlay"
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.argb(0xCC, 0x10, 0x18, 0x28))
-            setPadding(48, 32, 48, 32)
+        val density = resources.displayMetrics.density
+        val boardSizePx = (320 * density).toInt()
+        val closeSizePx = (36 * density).toInt()
+
+        val board = BoardView(this)
+        val closeButton = ImageButton(this).apply {
+            setImageResource(android.R.drawable.ic_menu_close_clear_cancel)
+            setBackgroundColor(Color.argb(0xAA, 0x10, 0x18, 0x28))
+            contentDescription = "Tutup overlay"
+            setOnClickListener { stopSelf() }
         }
+        val root = FrameLayout(this).apply {
+            addView(
+                board,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+            addView(
+                closeButton,
+                FrameLayout.LayoutParams(closeSizePx, closeSizePx, Gravity.TOP or Gravity.END)
+            )
+        }
+
         val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            boardSizePx,
+            boardSizePx,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = 120
-            y = 240
+            x = (80 * density).toInt()
+            y = (160 * density).toInt()
         }
-        windowManager.addView(view, params)
-        overlayView = view
+
+        var initialX = 0
+        var initialY = 0
+        var touchX = 0f
+        var touchY = 0f
+        root.setOnTouchListener { _, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    initialX = params.x
+                    initialY = params.y
+                    touchX = event.rawX
+                    touchY = event.rawY
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    params.x = initialX + (event.rawX - touchX).toInt()
+                    params.y = initialY + (event.rawY - touchY).toInt()
+                    windowManager.updateViewLayout(root, params)
+                    true
+                }
+                MotionEvent.ACTION_UP -> true
+                else -> false
+            }
+        }
+
+        windowManager.addView(root, params)
+        rootView = root
+        layoutParams = params
     }
 
     private fun removeOverlay() {
-        overlayView?.let { view ->
+        rootView?.let { view ->
             getSystemService(WindowManager::class.java).removeView(view)
         }
-        overlayView = null
+        rootView = null
+        layoutParams = null
     }
 }
