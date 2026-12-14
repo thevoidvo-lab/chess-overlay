@@ -5,40 +5,24 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.PixelFormat
 import android.os.IBinder
 import android.provider.Settings
 import android.view.Gravity
+import android.view.View
 import android.view.WindowManager
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.ViewCompositionStrategy
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
-import androidx.lifecycle.ViewTreeLifecycleOwner
+import android.widget.TextView
 
 class OverlayService : Service() {
     private val channelId = "overlay_service"
     private val notificationId = 1001
-    private var overlayView: ComposeView? = null
-    private var lifecycleOwner: ServiceLifecycleOwner? = null
+    private var overlayView: View? = null
 
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
         startForeground(notificationId, buildNotification())
-        val owner = ServiceLifecycleOwner()
-        owner.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
-        owner.handleLifecycleEvent(Lifecycle.Event.ON_START)
-        owner.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
-        lifecycleOwner = owner
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -54,10 +38,6 @@ class OverlayService : Service() {
 
     override fun onDestroy() {
         removeOverlay()
-        lifecycleOwner?.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
-        lifecycleOwner?.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
-        lifecycleOwner?.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
-        lifecycleOwner = null
         super.onDestroy()
     }
 
@@ -82,24 +62,15 @@ class OverlayService : Service() {
 
     private fun showSimpleOverlay() {
         if (overlayView != null) return
-        val owner = lifecycleOwner ?: return stopSelf()
         val windowManager = getSystemService(WindowManager::class.java)
-        val view = ComposeView(this).apply {
-            // Service tidak punya Activity LifecycleOwner, jadi kita pasang milik sendiri
-            // sebelum view di-attach ke WindowManager.
-            ViewTreeLifecycleOwner.set(this, owner)
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            setContent {
-                MaterialTheme {
-                    Surface(color = Color(0xCC101828)) {
-                        Text(
-                            text = "Chess Manual Overlay",
-                            color = Color.White,
-                            modifier = Modifier.padding(16.dp)
-                        )
-                    }
-                }
-            }
+        // Pakai View biasa dulu supaya tidak terkena crash ViewTreeLifecycleOwner
+        // saat ComposeView dipasang dari Service. Nanti papan Compose akan
+        // dipasang lewat mekanisme overlay yang punya LifecycleOwner sendiri.
+        val view = TextView(this).apply {
+            text = "Chess Manual Overlay"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.argb(0xCC, 0x10, 0x18, 0x28))
+            setPadding(48, 32, 48, 32)
         }
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -121,13 +92,5 @@ class OverlayService : Service() {
             getSystemService(WindowManager::class.java).removeView(view)
         }
         overlayView = null
-    }
-
-    private class ServiceLifecycleOwner : LifecycleOwner {
-        private val registry = LifecycleRegistry(this)
-        override val lifecycle: Lifecycle get() = registry
-        fun handleLifecycleEvent(event: Lifecycle.Event) {
-            registry.handleLifecycleEvent(event)
-        }
     }
 }
