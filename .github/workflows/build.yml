@@ -45,7 +45,9 @@ jobs:
           ./gradlew assembleDebug --no-daemon --console=plain > build.log 2>&1 || true
           if grep -q "BUILD FAILED" build.log; then
             echo "::error::Build failed; ringkasan error:"
-            grep -E "^e: |error: |FAILURE: |What went wrong|Execution failed" build.log | head -n 120
+            grep -E "^e: |error: |FAILURE: |What went wrong|Execution failed" build.log | head -n 40 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
             exit 1
           fi
           tail -n 5 build.log
