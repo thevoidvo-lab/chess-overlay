@@ -41,7 +41,14 @@ jobs:
         run: ./gradlew --version
 
       - name: Build debug APK
-        run: ./gradlew assembleDebug --no-daemon
+        run: |
+          ./gradlew assembleDebug --no-daemon --console=plain > build.log 2>&1 || true
+          if grep -q "BUILD FAILED" build.log; then
+            echo "::error::Build failed; ringkasan error:"
+            grep -E "^e: |error: |FAILURE: |What went wrong|Execution failed" build.log | head -n 120
+            exit 1
+          fi
+          tail -n 5 build.log
 
       - name: Upload debug APK artifact
         if: success()
