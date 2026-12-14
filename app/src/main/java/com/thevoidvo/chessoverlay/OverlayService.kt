@@ -92,7 +92,7 @@ class OverlayService : Service() {
             orientation = LinearLayout.HORIZONTAL
             addView(undoButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(redoButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
-            val spacer = View(this)
+            val spacer = View(this@OverlayService)
             addView(spacer, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
             addView(closeButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             // Bar atas mengonsumsi sentuhan supaya tidak jadi tap kotak / drag dari area tombol.
