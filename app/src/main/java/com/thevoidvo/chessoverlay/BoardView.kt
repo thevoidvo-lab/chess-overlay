@@ -11,6 +11,7 @@ import com.github.bhlangonijr.chesslib.Board
 import com.github.bhlangonijr.chesslib.Piece
 import com.github.bhlangonijr.chesslib.Square
 import com.github.bhlangonijr.chesslib.move.Move
+import com.github.bhlangonijr.chesslib.move.MoveGenerator
 
 /**
  * Papan catur interaktif pakai View biasa + Canvas + chesslib.
@@ -71,13 +72,13 @@ class BoardView @JvmOverloads constructor(
         if (sel == null) {
             if (board.getPiece(tapped) != Piece.NONE) {
                 selected = tapped
-                legalTargets = board.legalMoves().filter { it.from == tapped }.map { it.to }.toSet()
+                legalTargets = MoveGenerator.generateLegalMoves(board).filter { it.from == tapped }.map { it.to }.toSet()
             }
         } else if (tapped == sel) {
             selected = null
             legalTargets = emptySet()
         } else {
-            val candidates = board.legalMoves().filter { it.from == sel && it.to == tapped }
+            val candidates = MoveGenerator.generateLegalMoves(board).filter { it.from == sel && it.to == tapped }
             if (candidates.isNotEmpty()) {
                 val move = candidates.firstOrNull {
                     it.promotion == Piece.WHITE_QUEEN || it.promotion == Piece.BLACK_QUEEN
