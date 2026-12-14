@@ -18,17 +18,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.platform.ViewTreeLifecycleOwner
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 
 class OverlayService : Service() {
     private val channelId = "overlay_service"
     private val notificationId = 1001
     private var overlayView: ComposeView? = null
+    private var lifecycleOwner: ServiceLifecycleOwner? = null
 
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
         startForeground(notificationId, buildNotification())
+        val owner = ServiceLifecycleOwner()
+        owner.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+        owner.handleLifecycleEvent(Lifecycle.Event.ON_START)
+        owner.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        lifecycleOwner = owner
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -44,6 +54,10 @@ class OverlayService : Service() {
 
     override fun onDestroy() {
         removeOverlay()
+        lifecycleOwner?.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+        lifecycleOwner?.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+        lifecycleOwner?.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
+        lifecycleOwner = null
         super.onDestroy()
     }
 
@@ -68,8 +82,12 @@ class OverlayService : Service() {
 
     private fun showSimpleOverlay() {
         if (overlayView != null) return
+        val owner = lifecycleOwner ?: return stopSelf()
         val windowManager = getSystemService(WindowManager::class.java)
         val view = ComposeView(this).apply {
+            // Service tidak punya Activity LifecycleOwner, jadi kita pasang milik sendiri
+            // sebelum view di-attach ke WindowManager.
+            ViewTreeLifecycleOwner.set(this, owner)
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 MaterialTheme {
@@ -103,5 +121,13 @@ class OverlayService : Service() {
             getSystemService(WindowManager::class.java).removeView(view)
         }
         overlayView = null
+    }
+
+    private class ServiceLifecycleOwner : LifecycleOwner {
+        private val registry = LifecycleRegistry(this)
+        override val lifecycle: Lifecycle get() = registry
+        fun handleLifecycleEvent(event: Lifecycle.Event) {
+            registry.handleLifecycleEvent(event)
+        }
     }
 }
