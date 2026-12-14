@@ -8,9 +8,9 @@ import android.text.TextPaint
 import android.util.AttributeSet
 import android.view.View
 import com.github.bhlangonijr.chesslib.Board
-import com.github.bhlangonijr.chesslib.Move
 import com.github.bhlangonijr.chesslib.Piece
 import com.github.bhlangonijr.chesslib.Square
+import com.github.bhlangonijr.chesslib.move.Move
 
 /**
  * Papan catur interaktif pakai View biasa + Canvas + chesslib.
