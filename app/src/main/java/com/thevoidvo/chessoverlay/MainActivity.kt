@@ -10,7 +10,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,8 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -252,25 +249,17 @@ private fun DashboardScreen(
                             )
                             Text("Saya Hitam")
                         }
-                        var themeExpanded by remember { mutableStateOf(false) }
-                        Box {
-                            TextButton(onClick = { themeExpanded = true }) {
-                                Text("Tema warna: $theme")
-                            }
-                            DropdownMenu(
-                                expanded = themeExpanded,
-                                onDismissRequest = { themeExpanded = false }
-                            ) {
-                                listOf("Klasik", "Hijau", "Neon").forEach { t ->
-                                    DropdownMenuItem(
-                                        text = { Text(t) },
-                                        onClick = {
-                                            theme = t
-                                            themeExpanded = false
-                                            prefs.edit().putString("theme", t).apply()
-                                        }
-                                    )
-                                }
+                        Text("Tema warna", style = MaterialTheme.typography.bodyMedium)
+                        listOf("Klasik", "Hijau", "Neon").forEach { t ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(
+                                    selected = theme == t,
+                                    onClick = {
+                                        theme = t
+                                        prefs.edit().putString("theme", t).apply()
+                                    }
+                                )
+                                Text(t)
                             }
                         }
                         Text("Depth Stockfish: $depth", style = MaterialTheme.typography.bodyMedium)
