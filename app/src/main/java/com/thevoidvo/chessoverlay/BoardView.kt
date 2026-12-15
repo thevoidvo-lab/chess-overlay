@@ -113,6 +113,17 @@ class BoardView @JvmOverloads constructor(
         }
     }
 
+    fun currentFen(): String = board.getFen()
+
+    fun loadFen(fen: String) {
+        board.loadFromFen(fen)
+        history.clear()
+        redoStack.clear()
+        selected = null
+        legalTargets = emptySet()
+        invalidate()
+    }
+
     private fun toSquare(col: Int, row: Int): Square {
         return Square.valueOf("${('A' + col)}${8 - row}")
     }

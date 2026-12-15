@@ -7,6 +7,8 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Color
@@ -20,6 +22,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import kotlin.math.abs
 
 class OverlayService : Service() {
@@ -35,14 +38,15 @@ class OverlayService : Service() {
     private var bottomHandle: TextView? = null
     private var miniIcon: TextView? = null
     private var lp: WindowManager.LayoutParams? = null
-    private var lockFabView: TextView? = null
-    private var lockFabParams: WindowManager.LayoutParams? = null
+    private var fabBarView: LinearLayout? = null
+    private var fabBarParams: WindowManager.LayoutParams? = null
 
     private var density = 1f
     private var topBarPx = 0
     private var bottomPx = 0
     private var miniPx = 0
     private var fabPx = 0
+    private var fabBarWidth = 0
     private var minSize = 0
     private var maxSize = 0
     private var baseFlags = 0
@@ -72,7 +76,7 @@ class OverlayService : Service() {
 
     override fun onDestroy() {
         removeOverlay()
-        removeLockFab()
+        removeFabBar()
         super.onDestroy()
     }
 
@@ -98,11 +102,11 @@ class OverlayService : Service() {
     private fun makeControl(text: String, onClick: () -> Unit): TextView {
         return TextView(this).apply {
             this.text = text
-            textSize = 18f
+            textSize = 16f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
             setBackgroundColor(Color.argb(0xAA, 0x10, 0x18, 0x28))
-            val pad = (10 * density).toInt()
+            val pad = (8 * density).toInt()
             setPadding(pad, pad / 2, pad, pad / 2)
             setOnClickListener { onClick() }
         }
@@ -122,6 +126,28 @@ class OverlayService : Service() {
         }
     }
 
+    private fun copyFen() {
+        val fen = boardView?.currentFen() ?: return
+        val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("FEN", fen))
+        Toast.makeText(this, "FEN copied: $fen", Toast.LENGTH_LONG).show()
+    }
+
+    private fun loadFenFromClipboard() {
+        val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        val text = clipboard.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim()
+        if (text.isNullOrBlank()) {
+            Toast.makeText(this, "Clipboard kosong / bukan teks", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            boardView?.loadFen(text)
+            Toast.makeText(this, "FEN loaded: $text", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "FEN invalid: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun showOverlay() {
         if (rootView != null) return
         val windowManager = getSystemService(WindowManager::class.java)
@@ -130,7 +156,8 @@ class OverlayService : Service() {
         bottomPx = (28 * density).toInt()
         miniPx = (48 * density).toInt()
         fabPx = (36 * density).toInt()
-        minSize = (160 * density).toInt()
+        fabBarWidth = fabPx * 3
+        minSize = (240 * density).toInt()
         maxSize = (minOf(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels) * 0.9f).toInt()
         baseFlags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
         currentBoardSize = prefs.getInt("sizePx", (320 * density).toInt()).coerceIn(minSize, maxSize)
@@ -140,6 +167,8 @@ class OverlayService : Service() {
         val redoButton = makeControl("↷") { boardView?.redo() }
         val minimizeButton = makeControl("–") { setMinimized(!isMinimized, true) }
         val lockButton = makeControl("🔒") { setLocked(true) }
+        val copyButton = makeControl("📋") { copyFen() }
+        val loadButton = makeControl("📥") { loadFenFromClipboard() }
         val closeButton = makeControl("✕") { stopSelf() }
 
         topBarView = LinearLayout(this).apply {
@@ -148,6 +177,8 @@ class OverlayService : Service() {
             addView(redoButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(minimizeButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(lockButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
+            addView(copyButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
+            addView(loadButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             val spacer = View(this@OverlayService)
             addView(spacer, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
             addView(closeButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
@@ -243,7 +274,7 @@ class OverlayService : Service() {
                     params.x = initialX + (event.rawX - downRawX).toInt()
                     params.y = initialY + (event.rawY - downRawY).toInt()
                     windowManager.updateViewLayout(root, params)
-                    updateLockFabPosition()
+                    updateFabBarPosition()
                     true
                 }
                 MotionEvent.ACTION_UP -> {
@@ -272,8 +303,8 @@ class OverlayService : Service() {
             normalContent?.visibility = View.VISIBLE
             miniIcon?.visibility = View.GONE
         }
-        if (isLocked) showLockFab() else hideLockFab()
-        updateLockFabPosition()
+        if (isLocked) showFabBar() else hideFabBar()
+        updateFabBarPosition()
     }
 
     private fun applySize(newSize: Int) {
@@ -284,7 +315,7 @@ class OverlayService : Service() {
             boardContainer?.layoutParams?.height = newSize
             boardContainer?.requestLayout()
             getSystemService(WindowManager::class.java).updateViewLayout(rootView, params)
-            updateLockFabPosition()
+            updateFabBarPosition()
         }
     }
 
@@ -295,53 +326,53 @@ class OverlayService : Service() {
             params.flags = if (locked) baseFlags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE else baseFlags
             getSystemService(WindowManager::class.java).updateViewLayout(rootView, params)
         }
-        if (locked) showLockFab() else hideLockFab()
+        if (locked) showFabBar() else hideFabBar()
         savePrefs()
     }
 
-    private fun showLockFab() {
-        if (lockFabView != null) return
+    private fun showFabBar() {
+        if (fabBarView != null) return
         val windowManager = getSystemService(WindowManager::class.java)
-        val fab = TextView(this).apply {
-            text = "🔓"
-            textSize = 18f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
+        val unlock = makeControl("🔓") { setLocked(false) }
+        val copy = makeControl("📋") { copyFen() }
+        val load = makeControl("📥") { loadFenFromClipboard() }
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(Color.argb(0xCC, 0x8B, 0x00, 0x00))
-            setOnClickListener { setLocked(false) }
+            addView(unlock, LinearLayout.LayoutParams(fabPx, fabPx))
+            addView(copy, LinearLayout.LayoutParams(fabPx, fabPx))
+            addView(load, LinearLayout.LayoutParams(fabPx, fabPx))
         }
-        val fabParams = WindowManager.LayoutParams(
-            fabPx,
+        val barParams = WindowManager.LayoutParams(
+            fabBarWidth,
             fabPx,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-        }
-        lockFabView = fab
-        lockFabParams = fabParams
-        windowManager.addView(fab, fabParams)
-        updateLockFabPosition()
+        ).apply { gravity = Gravity.TOP or Gravity.START }
+        fabBarView = bar
+        fabBarParams = barParams
+        windowManager.addView(bar, barParams)
+        updateFabBarPosition()
     }
 
-    private fun hideLockFab() {
-        lockFabView?.let { view ->
+    private fun hideFabBar() {
+        fabBarView?.let { view ->
             getSystemService(WindowManager::class.java).removeView(view)
         }
-        lockFabView = null
-        lockFabParams = null
+        fabBarView = null
+        fabBarParams = null
     }
 
-    private fun removeLockFab() = hideLockFab()
+    private fun removeFabBar() = hideFabBar()
 
-    private fun updateLockFabPosition() {
-        val fab = lockFabView ?: return
-        val fabParams = lockFabParams ?: return
+    private fun updateFabBarPosition() {
+        val bar = fabBarView ?: return
+        val barParams = fabBarParams ?: return
         lp?.let { params ->
-            fabParams.x = params.x + params.width - fabPx
-            fabParams.y = params.y
-            getSystemService(WindowManager::class.java).updateViewLayout(fab, fabParams)
+            barParams.x = params.x + params.width - fabBarWidth
+            barParams.y = params.y
+            getSystemService(WindowManager::class.java).updateViewLayout(bar, barParams)
         }
     }
 
@@ -363,7 +394,7 @@ class OverlayService : Service() {
                     params.width = (startW + (targetW - startW) * f).toInt()
                     params.height = (startH + (targetH - startH) * f).toInt()
                     getSystemService(WindowManager::class.java).updateViewLayout(rootView, params)
-                    updateLockFabPosition()
+                    updateFabBarPosition()
                 }
                 addListener(object : AnimatorListenerAdapter() {
                     override fun onAnimationEnd(animation: Animator) {
@@ -388,7 +419,7 @@ class OverlayService : Service() {
             params.width = targetW
             params.height = targetH
             getSystemService(WindowManager::class.java).updateViewLayout(rootView, params)
-            updateLockFabPosition()
+            updateFabBarPosition()
         }
         savePrefs()
     }
