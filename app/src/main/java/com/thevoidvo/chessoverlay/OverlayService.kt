@@ -118,7 +118,7 @@ class OverlayService : Service() {
             setImageResource(iconRes)
             contentDescription = desc
             scaleType = android.widget.ImageView.ScaleType.CENTER
-            setBackgroundResource(android.R.drawable.selectable_item_background)
+            setBackgroundResource(R.drawable.bg_control_ripple)
             minimumWidth = (40 * density).toInt()
             minimumHeight = (40 * density).toInt()
             val pad = (8 * density).toInt()
