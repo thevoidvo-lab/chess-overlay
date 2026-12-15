@@ -13,6 +13,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.os.IBinder
 import android.provider.Settings
 import android.view.Gravity
@@ -20,6 +21,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -43,9 +45,9 @@ class OverlayService : Service() {
     private var topBarView: LinearLayout? = null
     private var boardContainer: FrameLayout? = null
     private var boardView: BoardView? = null
-    private var bottomHandle: TextView? = null
+    private var bottomHandle: ImageButton? = null
     private var miniIcon: TextView? = null
-    private var teamButton: TextView? = null
+    private var teamButton: ImageButton? = null
     private var lp: WindowManager.LayoutParams? = null
     private var fabBarView: LinearLayout? = null
     private var fabBarParams: WindowManager.LayoutParams? = null
@@ -111,15 +113,16 @@ class OverlayService : Service() {
             .build()
     }
 
-    private fun makeControl(text: String, onClick: () -> Unit): TextView {
-        return TextView(this).apply {
-            this.text = text
-            textSize = 15f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            setBackgroundColor(Color.argb(0xAA, 0x10, 0x18, 0x28))
-            val pad = (7 * density).toInt()
-            setPadding(pad, pad / 2, pad, pad / 2)
+    private fun makeControl(iconRes: Int, desc: String, onClick: () -> Unit): ImageButton {
+        return ImageButton(this).apply {
+            setImageResource(iconRes)
+            contentDescription = desc
+            scaleType = android.widget.ImageView.ScaleType.CENTER
+            setBackgroundResource(android.R.drawable.selectable_item_background)
+            minimumWidth = (40 * density).toInt()
+            minimumHeight = (40 * density).toInt()
+            val pad = (8 * density).toInt()
+            setPadding(pad, pad, pad, pad)
             setOnClickListener { onClick() }
         }
     }
@@ -163,7 +166,7 @@ class OverlayService : Service() {
 
     private fun toggleTeam() {
         myColor = if (myColor == "w") "b" else "w"
-        teamButton?.text = if (myColor == "w") "♔" else "♞"
+        teamButton?.setImageResource(if (myColor == "w") R.drawable.ic_team_w else R.drawable.ic_team_b)
         prefs.edit().putString("myColor", myColor).apply()
         Toast.makeText(this, if (myColor == "w") "Kamu: Putih" else "Kamu: Hitam", Toast.LENGTH_SHORT).show()
     }
@@ -212,28 +215,34 @@ class OverlayService : Service() {
         currentBoardSize = prefs.getInt("sizePx", (320 * density).toInt()).coerceIn(minSize, maxSize)
 
         boardView = BoardView(this)
-        val undoButton = makeControl("↶") { boardView?.undo() }
-        val redoButton = makeControl("↷") { boardView?.redo() }
-        val minimizeButton = makeControl("–") { setMinimized(!isMinimized, true) }
-        val lockButton = makeControl("🔒") { setLocked(true) }
-        teamButton = makeControl(if (myColor == "w") "♔" else "♞") { toggleTeam() }
-        val analyzeButton = makeControl("🔍") { analyze() }
-        val copyButton = makeControl("📋") { copyFen() }
-        val loadButton = makeControl("📥") { loadFenFromClipboard() }
-        val closeButton = makeControl("✕") { stopSelf() }
+        val undoButton = makeControl(R.drawable.ic_undo, "Undo") { boardView?.undo() }
+        val redoButton = makeControl(R.drawable.ic_redo, "Redo") { boardView?.redo() }
+        val minimizeButton = makeControl(R.drawable.ic_minimize, "Minimize") { setMinimized(!isMinimized, true) }
+        val lockButton = makeControl(R.drawable.ic_lock, "Lock") { setLocked(true) }
+        teamButton = makeControl(if (myColor == "w") R.drawable.ic_team_w else R.drawable.ic_team_b, "Team") { toggleTeam() }
+        val analyzeButton = makeControl(R.drawable.ic_analyze, "Analyze") { analyze() }
+        val copyButton = makeControl(R.drawable.ic_copy, "Copy FEN") { copyFen() }
+        val loadButton = makeControl(R.drawable.ic_load, "Load FEN") { loadFenFromClipboard() }
+        val closeButton = makeControl(R.drawable.ic_close, "Close") { stopSelf() }
 
         topBarView = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            background = GradientDrawable().apply {
+                cornerRadius = 12 * density
+                setColor(Color.argb(0xAA, 0x1C, 0x1B, 0x1F))
+            }
+            val pad = (4 * density).toInt()
+            setPadding(pad, pad, pad, pad)
             addView(undoButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(redoButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
-            addView(minimizeButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
-            addView(lockButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
-            addView(teamButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(analyzeButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
+            addView(teamButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(copyButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(loadButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             val spacer = View(this@OverlayService)
             addView(spacer, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+            addView(lockButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
+            addView(minimizeButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(closeButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             setOnTouchListener { _, _ -> true }
         }
@@ -243,11 +252,10 @@ class OverlayService : Service() {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, currentBoardSize)
         }
 
-        bottomHandle = TextView(this).apply {
-            text = "⤡"
-            textSize = 16f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
+        bottomHandle = ImageButton(this).apply {
+            setImageResource(R.drawable.ic_resize)
+            contentDescription = "Resize"
+            scaleType = android.widget.ImageView.ScaleType.CENTER
             setBackgroundColor(Color.argb(0x88, 0x40, 0x40, 0x40))
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, bottomPx)
             var startSize = 0
@@ -275,6 +283,10 @@ class OverlayService : Service() {
 
         normalContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                cornerRadius = 12 * density
+                setColor(Color.argb(0xCC, 0x00, 0x00, 0x00))
+            }
             addView(topBarView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, topBarPx))
             addView(boardContainer)
             addView(bottomHandle)
@@ -386,10 +398,10 @@ class OverlayService : Service() {
     private fun showFabBar() {
         if (fabBarView != null) return
         val windowManager = getSystemService(WindowManager::class.java)
-        val unlock = makeControl("🔓") { setLocked(false) }
-        val analyze = makeControl("🔍") { analyze() }
-        val copy = makeControl("📋") { copyFen() }
-        val load = makeControl("📥") { loadFenFromClipboard() }
+        val unlock = makeControl(R.drawable.ic_unlock, "Unlock") { setLocked(false) }
+        val analyze = makeControl(R.drawable.ic_analyze, "Analyze") { analyze() }
+        val copy = makeControl(R.drawable.ic_copy, "Copy FEN") { copyFen() }
+        val load = makeControl(R.drawable.ic_load, "Load FEN") { loadFenFromClipboard() }
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(Color.argb(0xCC, 0x8B, 0x00, 0x00))

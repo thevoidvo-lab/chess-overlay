@@ -4,17 +4,24 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Picture
+import android.graphics.RectF
 import android.text.TextPaint
 import android.util.AttributeSet
 import android.view.View
+import com.caverock.androidsvg.SVG
 import com.github.bhlangonijr.chesslib.Board
 import com.github.bhlangonijr.chesslib.Piece
 import com.github.bhlangonijr.chesslib.Square
 import com.github.bhlangonijr.chesslib.move.Move
+import java.util.EnumMap
 import kotlin.math.hypot
+import kotlin.math.max
 
 /**
  * Papan catur interaktif pakai View biasa + Canvas + chesslib.
+ * Bidak di-render dari SVG cburnett via AndroidSVG; fallback unicode kalau aset tidak ada.
  * Tidak pakai Compose di dalam Service.
  */
 class BoardView @JvmOverloads constructor(
@@ -28,6 +35,7 @@ class BoardView @JvmOverloads constructor(
     private var arrow: Pair<Int, Int>? = null
     private val history = ArrayDeque<Move>()
     private val redoStack = ArrayDeque<Move>()
+    private val pictures = EnumMap<Piece, Picture>(Piece::class.java)
 
     private val lightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFFF0D9B5.toInt()
@@ -38,12 +46,16 @@ class BoardView @JvmOverloads constructor(
         style = Paint.Style.FILL
     }
     private val selectedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(0x66, 0xFF, 0xD5, 0x00)
+        color = Color.argb(80, 255, 255, 0)
         style = Paint.Style.FILL
     }
     private val targetPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(0x55, 0x00, 0x80, 0x00)
+        color = Color.argb(80, 0, 200, 0)
         style = Paint.Style.FILL
+    }
+    private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFF333333.toInt()
+        style = Paint.Style.STROKE
     }
     private val piecePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
@@ -54,6 +66,38 @@ class BoardView @JvmOverloads constructor(
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
+    }
+
+    init {
+        loadPictures()
+    }
+
+    private fun fileFor(piece: Piece): String = when (piece) {
+        Piece.WHITE_PAWN -> "wP"
+        Piece.WHITE_KNIGHT -> "wN"
+        Piece.WHITE_BISHOP -> "wB"
+        Piece.WHITE_ROOK -> "wR"
+        Piece.WHITE_QUEEN -> "wQ"
+        Piece.WHITE_KING -> "wK"
+        Piece.BLACK_PAWN -> "bP"
+        Piece.BLACK_KNIGHT -> "bN"
+        Piece.BLACK_BISHOP -> "bB"
+        Piece.BLACK_ROOK -> "bR"
+        Piece.BLACK_QUEEN -> "bQ"
+        Piece.BLACK_KING -> "bK"
+        else -> "wP"
+    }
+
+    private fun loadPictures() {
+        for (piece in Piece.values()) {
+            if (piece == Piece.NONE) continue
+            try {
+                val svg = SVG.getFromAsset(context.assets, "themes/cburnett/${fileFor(piece)}.svg")
+                pictures[piece] = svg.renderToPicture()
+            } catch (_: Exception) {
+                // fallback ke unicode saat onDraw
+            }
+        }
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -68,6 +112,7 @@ class BoardView @JvmOverloads constructor(
         super.onSizeChanged(w, h, oldw, oldh)
         piecePaint.textSize = minOf(w, h) / 8f * 0.72f
         arrowPaint.strokeWidth = minOf(w, h) / 8f * 0.14f
+        borderPaint.strokeWidth = 2 * resources.displayMetrics.density
     }
 
     fun onSquareTapped(col: Int, row: Int) {
@@ -166,30 +211,33 @@ class BoardView @JvmOverloads constructor(
         return col to row
     }
 
-    private fun pieceAt(col: Int, row: Int): Pair<Char, Boolean>? {
-        val piece = board.getPiece(toSquare(col, row))
-        if (piece == Piece.NONE) return null
-        return when (piece) {
-            Piece.WHITE_KING -> '♔' to true
-            Piece.WHITE_QUEEN -> '♕' to true
-            Piece.WHITE_ROOK -> '♖' to true
-            Piece.WHITE_BISHOP -> '♗' to true
-            Piece.WHITE_KNIGHT -> '♘' to true
-            Piece.WHITE_PAWN -> '♙' to true
-            Piece.BLACK_KING -> '♚' to false
-            Piece.BLACK_QUEEN -> '♛' to false
-            Piece.BLACK_ROOK -> '♜' to false
-            Piece.BLACK_BISHOP -> '♝' to false
-            Piece.BLACK_KNIGHT -> '♞' to false
-            Piece.BLACK_PAWN -> '♟' to false
-            else -> null
-        }
+    private fun pieceChar(piece: Piece): Pair<Char, Boolean>? = when (piece) {
+        Piece.WHITE_KING -> '♔' to true
+        Piece.WHITE_QUEEN -> '♕' to true
+        Piece.WHITE_ROOK -> '♖' to true
+        Piece.WHITE_BISHOP -> '♗' to true
+        Piece.WHITE_KNIGHT -> '♘' to true
+        Piece.WHITE_PAWN -> '♙' to true
+        Piece.BLACK_KING -> '♚' to false
+        Piece.BLACK_QUEEN -> '♛' to false
+        Piece.BLACK_ROOK -> '♜' to false
+        Piece.BLACK_BISHOP -> '♝' to false
+        Piece.BLACK_KNIGHT -> '♞' to false
+        Piece.BLACK_PAWN -> '♟' to false
+        else -> null
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        val radius = 12 * resources.displayMetrics.density
         val boardSize = minOf(width, height).toFloat()
         val cell = boardSize / 8f
+
+        val clip = Path().apply {
+            addRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), radius, radius, Path.Direction.CW)
+        }
+        canvas.save()
+        canvas.clipPath(clip)
 
         for (row in 0..7) {
             for (col in 0..7) {
@@ -204,19 +252,31 @@ class BoardView @JvmOverloads constructor(
         }
         legalTargets.forEach { sq ->
             val (col, row) = squareToColRow(sq)
-            canvas.drawCircle(col * cell + cell / 2f, row * cell + cell / 2f, cell * 0.12f, targetPaint)
+            canvas.drawRect(col * cell, row * cell, (col + 1) * cell, (row + 1) * cell, targetPaint)
         }
 
         for (row in 0..7) {
             for (col in 0..7) {
-                val piece = pieceAt(col, row) ?: continue
-                val (ch, isWhite) = piece
-                piecePaint.color = if (isWhite) Color.WHITE else Color.BLACK
-                if (isWhite) piecePaint.setShadowLayer(2f, 1f, 1f, Color.BLACK)
-                else piecePaint.clearShadowLayer()
-                val x = col * cell + cell / 2f
-                val y = row * cell + cell / 2f - (piecePaint.ascent() + piecePaint.descent()) / 2f
-                canvas.drawText(ch.toString(), x, y, piecePaint)
+                val piece = board.getPiece(toSquare(col, row))
+                if (piece == Piece.NONE) continue
+                val pic = pictures[piece]
+                if (pic != null && pic.width > 0 && pic.height > 0) {
+                    canvas.save()
+                    canvas.translate(col * cell, row * cell)
+                    val scale = cell / max(pic.width, pic.height)
+                    canvas.scale(scale, scale)
+                    pic.draw(canvas)
+                    canvas.restore()
+                } else {
+                    val pc = pieceChar(piece) ?: continue
+                    val (ch, isWhite) = pc
+                    piecePaint.color = if (isWhite) Color.WHITE else Color.BLACK
+                    if (isWhite) piecePaint.setShadowLayer(2f, 1f, 1f, Color.BLACK)
+                    else piecePaint.clearShadowLayer()
+                    val x = col * cell + cell / 2f
+                    val y = row * cell + cell / 2f - (piecePaint.ascent() + piecePaint.descent()) / 2f
+                    canvas.drawText(ch.toString(), x, y, piecePaint)
+                }
             }
         }
 
@@ -249,5 +309,17 @@ class BoardView @JvmOverloads constructor(
                 canvas.drawLine(ex, ey, ex + hx - px, ey + hy - py, arrowPaint)
             }
         }
+        canvas.restore()
+
+        val bw = borderPaint.strokeWidth
+        val borderPath = Path().apply {
+            addRoundRect(
+                RectF(bw / 2f, bw / 2f, width - bw / 2f, height - bw / 2f),
+                radius - bw / 2f,
+                radius - bw / 2f,
+                Path.Direction.CW
+            )
+        }
+        canvas.drawPath(borderPath, borderPaint)
     }
 }

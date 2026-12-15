@@ -64,6 +64,7 @@ dependencies {
     implementation(libs.datastore.preferences)
     implementation(libs.coroutines.android)
     implementation(libs.chesslib)
+    implementation(libs.androidsvg)
 
     debugImplementation(libs.compose.ui.tooling)
 }
