@@ -169,6 +169,7 @@ class OverlayService : Service() {
     private fun toggleTeam() {
         myColor = if (myColor == "w") "b" else "w"
         teamButton?.setImageResource(if (myColor == "w") R.drawable.ic_team_w else R.drawable.ic_team_b)
+        boardView?.setFlip(myColor == "b")
         prefs.edit().putString("myColor", myColor).apply()
         Toast.makeText(this, if (myColor == "w") "Kamu: Putih" else "Kamu: Hitam", Toast.LENGTH_SHORT).show()
     }
@@ -234,11 +235,16 @@ class OverlayService : Service() {
 
         boardView = BoardView(this)
         boardView?.onMovePlayed = { fen -> maybeAutoAnalyze(fen) }
+        boardView?.setFlip(myColor == "b")
         val undoButton = makeControl(R.drawable.ic_undo, "Undo") { boardView?.undo() }
         val redoButton = makeControl(R.drawable.ic_redo, "Redo") { boardView?.redo() }
         val minimizeButton = makeControl(R.drawable.ic_minimize, "Minimize") { setMinimized(!isMinimized, true) }
         val lockButton = makeControl(R.drawable.ic_lock, "Lock") { setLocked(true) }
         teamButton = makeControl(if (myColor == "w") R.drawable.ic_team_w else R.drawable.ic_team_b, "Team") { toggleTeam() }
+        val flipButton = makeControl(R.drawable.ic_flip, "Flip Board") {
+            val b = boardView
+            if (b != null) b.setFlip(!b.isFlipped)
+        }
         analyzeButton = makeControl(R.drawable.ic_analyze, "Analyze") { analyze() }
         val copyButton = makeControl(R.drawable.ic_copy, "Copy FEN") { copyFen() }
         val loadButton = makeControl(R.drawable.ic_load, "Load FEN") { loadFenFromClipboard() }
@@ -257,6 +263,7 @@ class OverlayService : Service() {
             addView(redoButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(analyzeButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(teamButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
+            addView(flipButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(copyButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(loadButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             val spacer = View(this@OverlayService)

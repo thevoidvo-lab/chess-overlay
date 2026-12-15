@@ -38,6 +38,8 @@ class BoardView @JvmOverloads constructor(
     private val redoStack = ArrayDeque<Move>()
     private val pictures = EnumMap<Piece, Picture>(Piece::class.java)
     private var theme = "Klasik"
+    private var flip = false
+    val isFlipped: Boolean get() = flip
     var onMovePlayed: ((fen: String) -> Unit)? = null
     private var arrowAnimator: ValueAnimator? = null
 
@@ -82,6 +84,11 @@ class BoardView @JvmOverloads constructor(
     fun setTheme(name: String) {
         theme = name
         applyTheme(name)
+        invalidate()
+    }
+
+    fun setFlip(flip: Boolean) {
+        this.flip = flip
         invalidate()
     }
 
@@ -239,19 +246,23 @@ class BoardView @JvmOverloads constructor(
     private fun sqToIndex(sq: String): Int {
         val file = sq[0] - 'a'
         val rank = sq[1] - '1'
-        val col = file.coerceIn(0, 7)
-        val row = (7 - rank).coerceIn(0, 7)
-        return row * 8 + col
+        val col = if (flip) 7 - file else file
+        val row = if (flip) rank else 7 - rank
+        return row.coerceIn(0, 7) * 8 + col.coerceIn(0, 7)
     }
 
     private fun toSquare(col: Int, row: Int): Square {
-        return Square.valueOf("${('A' + col)}${8 - row}")
+        val file = if (flip) 7 - col else col
+        val rank = if (flip) row + 1 else 8 - row
+        return Square.valueOf("${('A' + file.coerceIn(0, 7))}${rank.coerceIn(1, 8)}")
     }
 
     private fun squareToColRow(square: Square): Pair<Int, Int> {
         val name = square.name
-        val col = name[0] - 'A'
-        val row = 8 - (name[1] - '0')
+        val file = name[0] - 'A'
+        val rank = name[1] - '0' - 1
+        val col = if (flip) 7 - file else file
+        val row = if (flip) rank else 7 - rank
         return col to row
     }
 
