@@ -23,11 +23,19 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import com.thevoidvo.chessoverlay.net.StockfishClient
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 class OverlayService : Service() {
     private val channelId = "overlay_service"
     private val notificationId = 1001
+    private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
     private lateinit var prefs: SharedPreferences
     private var rootView: FrameLayout? = null
@@ -37,6 +45,7 @@ class OverlayService : Service() {
     private var boardView: BoardView? = null
     private var bottomHandle: TextView? = null
     private var miniIcon: TextView? = null
+    private var teamButton: TextView? = null
     private var lp: WindowManager.LayoutParams? = null
     private var fabBarView: LinearLayout? = null
     private var fabBarParams: WindowManager.LayoutParams? = null
@@ -53,12 +62,14 @@ class OverlayService : Service() {
     private var currentBoardSize = 0
     private var isMinimized = false
     private var isLocked = false
+    private var myColor = "w"
 
     override fun onCreate() {
         super.onCreate()
         prefs = getSharedPreferences("chess_overlay_prefs", MODE_PRIVATE)
         isMinimized = prefs.getBoolean("isMinimized", false)
         isLocked = prefs.getBoolean("isLocked", false)
+        myColor = prefs.getString("myColor", "w") ?: "w"
         createNotificationChannel()
         startForeground(notificationId, buildNotification())
     }
@@ -77,6 +88,7 @@ class OverlayService : Service() {
     override fun onDestroy() {
         removeOverlay()
         removeFabBar()
+        scope.cancel()
         super.onDestroy()
     }
 
@@ -102,11 +114,11 @@ class OverlayService : Service() {
     private fun makeControl(text: String, onClick: () -> Unit): TextView {
         return TextView(this).apply {
             this.text = text
-            textSize = 16f
+            textSize = 15f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
             setBackgroundColor(Color.argb(0xAA, 0x10, 0x18, 0x28))
-            val pad = (8 * density).toInt()
+            val pad = (7 * density).toInt()
             setPadding(pad, pad / 2, pad, pad / 2)
             setOnClickListener { onClick() }
         }
@@ -122,6 +134,7 @@ class OverlayService : Service() {
                 .putInt("sizePx", currentBoardSize)
                 .putBoolean("isMinimized", isMinimized)
                 .putBoolean("isLocked", isLocked)
+                .putString("myColor", myColor)
                 .apply()
         }
     }
@@ -148,6 +161,42 @@ class OverlayService : Service() {
         }
     }
 
+    private fun toggleTeam() {
+        myColor = if (myColor == "w") "b" else "w"
+        teamButton?.text = if (myColor == "w") "♔" else "♞"
+        prefs.edit().putString("myColor", myColor).apply()
+        Toast.makeText(this, if (myColor == "w") "Kamu: Putih" else "Kamu: Hitam", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun analyze() {
+        val fen = boardView?.currentFen() ?: return
+        val turn = fen.split(" ").getOrNull(1) ?: "w"
+        if (turn != myColor) {
+            Toast.makeText(this, "Bukan giliran lo. Tunggu musuh jalan.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val baseUrl = prefs.getString("vpsBaseUrl", "")?.trim().orEmpty()
+        if (baseUrl.isBlank()) {
+            Toast.makeText(this, "Set VPS base URL dulu di MainActivity", Toast.LENGTH_LONG).show()
+            return
+        }
+        boardView?.clearBestMoveArrow()
+        Toast.makeText(this, "Analyzing...", Toast.LENGTH_SHORT).show()
+        scope.launch {
+            val result = StockfishClient(baseUrl).analyze(fen, 12)
+            withContext(Dispatchers.Main) {
+                if (result == null) {
+                    Toast.makeText(this@OverlayService, "VPS gak bisa dihubungi / tidak ada bestMove", Toast.LENGTH_LONG).show()
+                } else {
+                    boardView?.setBestMoveArrow(result.from, result.to)
+                    val score = if (result.mate != null) "mate ${result.mate}" else "cp ${result.scoreCp}"
+                    val promo = result.promotion ?: ""
+                    Toast.makeText(this@OverlayService, "best ${result.from}${result.to}$promo ($score)", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
     private fun showOverlay() {
         if (rootView != null) return
         val windowManager = getSystemService(WindowManager::class.java)
@@ -156,8 +205,8 @@ class OverlayService : Service() {
         bottomPx = (28 * density).toInt()
         miniPx = (48 * density).toInt()
         fabPx = (36 * density).toInt()
-        fabBarWidth = fabPx * 3
-        minSize = (240 * density).toInt()
+        fabBarWidth = fabPx * 4
+        minSize = (360 * density).toInt()
         maxSize = (minOf(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels) * 0.9f).toInt()
         baseFlags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
         currentBoardSize = prefs.getInt("sizePx", (320 * density).toInt()).coerceIn(minSize, maxSize)
@@ -167,6 +216,8 @@ class OverlayService : Service() {
         val redoButton = makeControl("↷") { boardView?.redo() }
         val minimizeButton = makeControl("–") { setMinimized(!isMinimized, true) }
         val lockButton = makeControl("🔒") { setLocked(true) }
+        teamButton = makeControl(if (myColor == "w") "♔" else "♞") { toggleTeam() }
+        val analyzeButton = makeControl("🔍") { analyze() }
         val copyButton = makeControl("📋") { copyFen() }
         val loadButton = makeControl("📥") { loadFenFromClipboard() }
         val closeButton = makeControl("✕") { stopSelf() }
@@ -177,6 +228,8 @@ class OverlayService : Service() {
             addView(redoButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(minimizeButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(lockButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
+            addView(teamButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
+            addView(analyzeButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(copyButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(loadButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             val spacer = View(this@OverlayService)
@@ -334,12 +387,14 @@ class OverlayService : Service() {
         if (fabBarView != null) return
         val windowManager = getSystemService(WindowManager::class.java)
         val unlock = makeControl("🔓") { setLocked(false) }
+        val analyze = makeControl("🔍") { analyze() }
         val copy = makeControl("📋") { copyFen() }
         val load = makeControl("📥") { loadFenFromClipboard() }
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(Color.argb(0xCC, 0x8B, 0x00, 0x00))
             addView(unlock, LinearLayout.LayoutParams(fabPx, fabPx))
+            addView(analyze, LinearLayout.LayoutParams(fabPx, fabPx))
             addView(copy, LinearLayout.LayoutParams(fabPx, fabPx))
             addView(load, LinearLayout.LayoutParams(fabPx, fabPx))
         }
