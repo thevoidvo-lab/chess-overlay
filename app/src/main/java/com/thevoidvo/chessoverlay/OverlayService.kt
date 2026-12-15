@@ -126,6 +126,10 @@ class OverlayService : Service() {
             val pad = (8 * density).toInt()
             setPadding(pad, pad, pad, pad)
             setOnClickListener { onClick() }
+            setOnLongClickListener {
+                Toast.makeText(this@OverlayService, desc, Toast.LENGTH_SHORT).show()
+                true
+            }
         }
     }
 
@@ -236,19 +240,19 @@ class OverlayService : Service() {
         boardView = BoardView(this)
         boardView?.onMovePlayed = { fen -> maybeAutoAnalyze(fen) }
         boardView?.setFlip(myColor == "b")
-        val undoButton = makeControl(R.drawable.ic_undo, "Undo") { boardView?.undo() }
-        val redoButton = makeControl(R.drawable.ic_redo, "Redo") { boardView?.redo() }
-        val minimizeButton = makeControl(R.drawable.ic_minimize, "Minimize") { setMinimized(!isMinimized, true) }
-        val lockButton = makeControl(R.drawable.ic_lock, "Lock") { setLocked(true) }
-        teamButton = makeControl(if (myColor == "w") R.drawable.ic_team_w else R.drawable.ic_team_b, "Team") { toggleTeam() }
-        val flipButton = makeControl(R.drawable.ic_flip, "Flip Board") {
+        val undoButton = makeControl(R.drawable.ic_undo, "Undo langkah terakhir") { boardView?.undo() }
+        val redoButton = makeControl(R.drawable.ic_redo, "Redo langkah yang di-undo") { boardView?.redo() }
+        val minimizeButton = makeControl(R.drawable.ic_minimize, "Minimize overlay") { setMinimized(!isMinimized, true) }
+        val lockButton = makeControl(R.drawable.ic_lock, "Kunci overlay (anti-missclick)") { setLocked(true) }
+        teamButton = makeControl(if (myColor == "w") R.drawable.ic_team_w else R.drawable.ic_team_b, "Ganti tim (Putih/Hitam)") { toggleTeam() }
+        val flipButton = makeControl(R.drawable.ic_flip, "Balik papan (Putih/Hitam di bawah)") {
             val b = boardView
             if (b != null) b.setFlip(!b.isFlipped)
         }
-        analyzeButton = makeControl(R.drawable.ic_analyze, "Analyze") { analyze() }
-        val copyButton = makeControl(R.drawable.ic_copy, "Copy FEN") { copyFen() }
-        val loadButton = makeControl(R.drawable.ic_load, "Load FEN") { loadFenFromClipboard() }
-        val closeButton = makeControl(R.drawable.ic_close, "Close") { stopSelf() }
+        analyzeButton = makeControl(R.drawable.ic_analyze, "Tanya Stockfish langkah terbaik") { analyze() }
+        val copyButton = makeControl(R.drawable.ic_copy, "Copy FEN ke clipboard") { copyFen() }
+        val loadButton = makeControl(R.drawable.ic_load, "Load FEN dari clipboard") { loadFenFromClipboard() }
+        val closeButton = makeControl(R.drawable.ic_close, "Tutup overlay") { stopSelf() }
 
         topBarView = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -425,10 +429,10 @@ class OverlayService : Service() {
     private fun showFabBar() {
         if (fabBarView != null) return
         val windowManager = getSystemService(WindowManager::class.java)
-        val unlock = makeControl(R.drawable.ic_unlock, "Unlock") { setLocked(false) }
-        val analyze = makeControl(R.drawable.ic_analyze, "Analyze") { analyze() }
-        val copy = makeControl(R.drawable.ic_copy, "Copy FEN") { copyFen() }
-        val load = makeControl(R.drawable.ic_load, "Load FEN") { loadFenFromClipboard() }
+        val unlock = makeControl(R.drawable.ic_unlock, "Buka kunci overlay") { setLocked(false) }
+        val analyze = makeControl(R.drawable.ic_analyze, "Tanya Stockfish langkah terbaik") { analyze() }
+        val copy = makeControl(R.drawable.ic_copy, "Copy FEN ke clipboard") { copyFen() }
+        val load = makeControl(R.drawable.ic_load, "Load FEN dari clipboard") { loadFenFromClipboard() }
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(Color.argb(0xCC, 0x8B, 0x00, 0x00))

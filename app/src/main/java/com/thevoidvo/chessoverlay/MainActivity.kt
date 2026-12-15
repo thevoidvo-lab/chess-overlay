@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -43,6 +44,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Help
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Palette
@@ -136,6 +138,22 @@ private fun DashboardScreen(
     var depth by remember { mutableStateOf(prefs.getInt("depth", 12)) }
     var autoAnalyze by remember { mutableStateOf(prefs.getBoolean("autoAnalyze", false)) }
     var overlayRunning by remember { mutableStateOf(false) }
+    var showHelp by remember { mutableStateOf(false) }
+    val helpText = remember {
+        listOf(
+            "Undo: undo langkah terakhir",
+            "Redo: redo langkah yang di-undo",
+            "Analyze: tanya Stockfish langkah terbaik",
+            "Team: ganti tim Putih/Hitam",
+            "Flip: balik papan supaya sisi kamu di bawah",
+            "Copy FEN: copy FEN ke clipboard",
+            "Load FEN: load FEN dari clipboard",
+            "Lock: kunci overlay (anti-missclick)",
+            "Unlock: buka kunci overlay",
+            "Minimize: kecilkan overlay",
+            "Close: tutup overlay"
+        ).joinToString("\n") { "• $it" }
+    }
     val version = remember {
         try {
             @Suppress("DEPRECATION")
@@ -146,6 +164,17 @@ private fun DashboardScreen(
     }
     val startColor by animateColorAsState(if (overlayRunning) Color.Gray else Color(0xFF4CAF50), label = "startColor")
     val stopColor by animateColorAsState(if (overlayRunning) Color(0xFFF44336) else Color.Gray, label = "stopColor")
+
+    if (showHelp) {
+        AlertDialog(
+            onDismissRequest = { showHelp = false },
+            confirmButton = {
+                TextButton(onClick = { showHelp = false }) { Text("Tutup") }
+            },
+            title = { Text("Bantuan ikon overlay") },
+            text = { Text(helpText, style = MaterialTheme.typography.bodyMedium) }
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -162,7 +191,12 @@ private fun DashboardScreen(
                     containerColor = MaterialTheme.colorScheme.surface,
                     titleContentColor = Color.White,
                     navigationIconContentColor = Color.White
-                )
+                ),
+                actions = {
+                    IconButton(onClick = { showHelp = true }) {
+                        Icon(Icons.Filled.Help, contentDescription = "Bantuan ikon", tint = Color.White)
+                    }
+                }
             )
         }
     ) { padding ->
