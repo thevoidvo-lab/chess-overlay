@@ -36,6 +36,7 @@ class BoardView @JvmOverloads constructor(
     private val history = ArrayDeque<Move>()
     private val redoStack = ArrayDeque<Move>()
     private val pictures = EnumMap<Piece, Picture>(Piece::class.java)
+    private var theme = "Klasik"
 
     private val lightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFFF0D9B5.toInt()
@@ -70,6 +71,32 @@ class BoardView @JvmOverloads constructor(
 
     init {
         loadPictures()
+        theme = context.getSharedPreferences("chess_overlay_prefs", Context.MODE_PRIVATE)
+            .getString("theme", "Klasik") ?: "Klasik"
+        applyTheme(theme)
+    }
+
+    fun setTheme(name: String) {
+        theme = name
+        applyTheme(name)
+        invalidate()
+    }
+
+    private fun applyTheme(name: String) {
+        when (name) {
+            "Hijau" -> {
+                lightPaint.color = 0xFFEEEED2.toInt()
+                darkPaint.color = 0xFF769656.toInt()
+            }
+            "Neon" -> {
+                lightPaint.color = 0xFFE0F7FA.toInt()
+                darkPaint.color = 0xFF00B8D4.toInt()
+            }
+            else -> {
+                lightPaint.color = 0xFFF0D9B5.toInt()
+                darkPaint.color = 0xFFB58863.toInt()
+            }
+        }
     }
 
     private fun fileFor(piece: Piece): String = when (piece) {

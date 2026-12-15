@@ -186,7 +186,7 @@ class OverlayService : Service() {
         boardView?.clearBestMoveArrow()
         Toast.makeText(this, "Analyzing...", Toast.LENGTH_SHORT).show()
         scope.launch {
-            val result = StockfishClient(baseUrl).analyze(fen, 12)
+            val result = StockfishClient(baseUrl).analyze(fen, prefs.getInt("depth", 12))
             withContext(Dispatchers.Main) {
                 if (result == null) {
                     Toast.makeText(this@OverlayService, "VPS gak bisa dihubungi / tidak ada bestMove", Toast.LENGTH_LONG).show()
