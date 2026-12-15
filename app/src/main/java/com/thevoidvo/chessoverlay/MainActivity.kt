@@ -41,6 +41,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -175,7 +186,10 @@ private fun DashboardScreen(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("VPS Settings", style = MaterialTheme.typography.titleMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Link, contentDescription = "VPS", tint = MaterialTheme.colorScheme.primary)
+                            Text("VPS Settings", style = MaterialTheme.typography.titleMedium)
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             OutlinedTextField(
                                 value = url,
@@ -204,7 +218,12 @@ private fun DashboardScreen(
                                 shape = RoundedCornerShape(16.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                                 modifier = Modifier.padding(start = 8.dp)
-                            ) { Text("Simpan") }
+                            ) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Filled.Save, contentDescription = "Simpan URL VPS")
+                                    Text("Simpan")
+                                }
+                            }
                         }
                         Text(
                             text = if (savedUrl.isBlank()) "Not set" else "Saved",
@@ -228,7 +247,10 @@ private fun DashboardScreen(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("Overlay Control", style = MaterialTheme.typography.titleMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.PlayArrow, contentDescription = "Overlay", tint = MaterialTheme.colorScheme.primary)
+                            Text("Overlay Control", style = MaterialTheme.typography.titleMedium)
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
                                 onClick = {
@@ -238,7 +260,12 @@ private fun DashboardScreen(
                                 shape = RoundedCornerShape(16.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = startColor),
                                 modifier = Modifier.weight(1f)
-                            ) { Text("Start Overlay") }
+                            ) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Filled.PlayArrow, contentDescription = "Start Overlay")
+                                    Text("Start Overlay")
+                                }
+                            }
                             Button(
                                 onClick = {
                                     onStopOverlay()
@@ -248,7 +275,12 @@ private fun DashboardScreen(
                                 shape = RoundedCornerShape(16.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = stopColor),
                                 modifier = Modifier.weight(1f)
-                            ) { Text("Stop Overlay") }
+                            ) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Filled.Stop, contentDescription = "Stop Overlay")
+                                    Text("Stop Overlay")
+                                }
+                            }
                         }
                         TextButton(
                             onClick = onRequestPermission,
@@ -279,8 +311,14 @@ private fun DashboardScreen(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("Preferences", style = MaterialTheme.typography.titleMedium)
-                        Text("Tim kamu", style = MaterialTheme.typography.bodyMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Tune, contentDescription = "Preferences", tint = MaterialTheme.colorScheme.primary)
+                            Text("Preferences", style = MaterialTheme.typography.titleMedium)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Person, contentDescription = "Tim")
+                            Text("Tim kamu", style = MaterialTheme.typography.bodyMedium)
+                        }
                         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                             listOf("Putih" to "w", "Hitam" to "b").forEachIndexed { index, (label, value) ->
                                 SegmentedButton(
@@ -293,7 +331,10 @@ private fun DashboardScreen(
                                 ) { Text(label) }
                             }
                         }
-                        Text("Tema warna", style = MaterialTheme.typography.bodyMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Palette, contentDescription = "Tema warna")
+                            Text("Tema warna", style = MaterialTheme.typography.bodyMedium)
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf("Klasik", "Hijau", "Neon").forEach { t ->
                                 FilterChip(
@@ -306,7 +347,10 @@ private fun DashboardScreen(
                                 )
                             }
                         }
-                        Text("Depth Stockfish: $depth", style = MaterialTheme.typography.bodyMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Speed, contentDescription = "Depth Stockfish")
+                            Text("Depth Stockfish: $depth", style = MaterialTheme.typography.bodyMedium)
+                        }
                         Slider(
                             value = depth.toFloat(),
                             onValueChange = { depth = it.toInt() },
@@ -324,7 +368,8 @@ private fun DashboardScreen(
                                     prefs.edit().putBoolean("autoAnalyze", it).apply()
                                 }
                             )
-                            Text("Auto Analyze", modifier = Modifier.padding(start = 8.dp))
+                            Icon(Icons.Filled.AutoAwesome, contentDescription = "Auto Analyze", modifier = Modifier.padding(start = 8.dp))
+                            Text("Auto Analyze", modifier = Modifier.padding(start = 4.dp))
                         }
                     }
                 }
@@ -343,7 +388,10 @@ private fun DashboardScreen(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("About", style = MaterialTheme.typography.titleMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Info, contentDescription = "About", tint = MaterialTheme.colorScheme.primary)
+                            Text("About", style = MaterialTheme.typography.titleMedium)
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Versi: $version", style = MaterialTheme.typography.bodyMedium)
                             Text(

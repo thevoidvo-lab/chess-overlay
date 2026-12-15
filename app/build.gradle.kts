@@ -65,6 +65,7 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.chesslib)
     implementation(libs.androidsvg)
+    implementation(libs.material.icons.extended)
 
     debugImplementation(libs.compose.ui.tooling)
 }
