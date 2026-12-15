@@ -8,6 +8,9 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,20 +22,23 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -56,14 +62,13 @@ class MainActivity : ComponentActivity() {
         prefs = getSharedPreferences("chess_overlay_prefs", MODE_PRIVATE)
         canDraw = Settings.canDrawOverlays(this)
         setContent {
-            MaterialTheme(
-                colorScheme = darkColorScheme(
-                    primary = Color(0xFF4CAF50),
-                    secondary = Color(0xFF81C784),
-                    background = Color(0xFF121212),
-                    surface = Color(0xFF1E1E1E)
-                )
-            ) {
+            val scheme = darkColorScheme(
+                primary = Color(0xFF4CAF50),
+                secondary = Color(0xFF81C784),
+                background = Color(0xFF121212),
+                surface = Color(0xFF1E1E1E)
+            ).copy(surfaceContainer = Color(0xFF1E1E1E), outlineVariant = Color(0xFF3A3A3A))
+            MaterialTheme(colorScheme = scheme) {
                 DashboardScreen(
                     prefs = prefs,
                     canDrawOverlays = canDraw,
@@ -123,24 +128,27 @@ private fun DashboardScreen(
     val version = remember {
         try {
             @Suppress("DEPRECATION")
-            packageManagerVersion(context)
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.1.0"
         } catch (_: Exception) {
             "0.1.0"
         }
     }
+    val startColor by animateColorAsState(if (overlayRunning) Color.Gray else Color(0xFF4CAF50), label = "startColor")
+    val stopColor by animateColorAsState(if (overlayRunning) Color(0xFFF44336) else Color.Gray, label = "stopColor")
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Chess Manual Overlay") },
+            CenterAlignedTopAppBar(
+                title = { Text("Chess Manual Overlay", style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
                     Icon(
                         painter = painterResource(R.drawable.ic_board),
-                        contentDescription = "Papan catur"
+                        contentDescription = "Papan catur",
+                        tint = Color.White
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
                     titleContentColor = Color.White,
                     navigationIconContentColor = Color.White
                 )
@@ -151,38 +159,41 @@ private fun DashboardScreen(
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                ElevatedCard(
-                    modifier = Modifier.fillMaxWidth(),
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainer,
                     shape = RoundedCornerShape(16.dp),
-                    elevation = CardDefaults.elevatedCardElevation()
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateContentSize()
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text("VPS Settings", style = MaterialTheme.typography.titleMedium)
-                        OutlinedTextField(
-                            value = url,
-                            onValueChange = { url = it },
-                            label = { Text("URL VPS") },
-                            placeholder = { Text("https://xxxxx.trycloudflare.com") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(16.dp),
-                            leadingIcon = { Icon(painterResource(R.drawable.ic_link), contentDescription = "link") },
-                            trailingIcon = {
-                                if (url.isNotEmpty()) {
-                                    IconButton(onClick = { url = "" }) {
-                                        Icon(painterResource(R.drawable.ic_clear), contentDescription = "clear")
-                                    }
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                value = url,
+                                onValueChange = { url = it },
+                                label = { Text("URL VPS") },
+                                placeholder = { Text("https://xxxxx.trycloudflare.com") },
+                                singleLine = true,
+                                shape = RoundedCornerShape(16.dp),
+                                leadingIcon = { Icon(painterResource(R.drawable.ic_link), contentDescription = "link") },
+                                trailingIcon = {
+                                    if (url.isNotEmpty()) {
+                                        IconButton(onClick = { url = "" }) {
+                                            Icon(painterResource(R.drawable.ic_clear), contentDescription = "clear")
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
                             Button(
                                 onClick = {
                                     val clean = url.trim()
@@ -190,47 +201,55 @@ private fun DashboardScreen(
                                     savedUrl = clean
                                     Toast.makeText(context, "URL VPS tersimpan", Toast.LENGTH_SHORT).show()
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                            ) { Text("Simpan URL VPS") }
-                            Text(
-                                text = if (savedUrl.isBlank()) "Not set" else "Saved",
-                                modifier = Modifier.padding(start = 12.dp),
-                                color = if (savedUrl.isBlank()) Color.Gray else Color(0xFF4CAF50),
-                                style = MaterialTheme.typography.bodyMedium
-                            )
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                                modifier = Modifier.padding(start = 8.dp)
+                            ) { Text("Simpan") }
                         }
+                        Text(
+                            text = if (savedUrl.isBlank()) "Not set" else "Saved",
+                            color = if (savedUrl.isBlank()) Color.Gray else Color(0xFF4CAF50),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
                     }
                 }
             }
 
             item {
-                ElevatedCard(
-                    modifier = Modifier.fillMaxWidth(),
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainer,
                     shape = RoundedCornerShape(16.dp),
-                    elevation = CardDefaults.elevatedCardElevation()
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateContentSize()
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text("Overlay Control", style = MaterialTheme.typography.titleMedium)
-                        Button(
-                            onClick = {
-                                onStartOverlay()
-                                overlayRunning = true
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50))
-                        ) { Text("Start Overlay") }
-                        Button(
-                            onClick = {
-                                onStopOverlay()
-                                overlayRunning = false
-                            },
-                            enabled = overlayRunning,
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF44336))
-                        ) { Text("Stop Overlay") }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = {
+                                    onStartOverlay()
+                                    overlayRunning = true
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = startColor),
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Start Overlay") }
+                            Button(
+                                onClick = {
+                                    onStopOverlay()
+                                    overlayRunning = false
+                                },
+                                enabled = overlayRunning,
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = stopColor),
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Stop Overlay") }
+                        }
                         TextButton(
                             onClick = onRequestPermission,
                             enabled = !canDrawOverlays,
@@ -248,46 +267,43 @@ private fun DashboardScreen(
             }
 
             item {
-                ElevatedCard(
-                    modifier = Modifier.fillMaxWidth(),
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainer,
                     shape = RoundedCornerShape(16.dp),
-                    elevation = CardDefaults.elevatedCardElevation()
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateContentSize()
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text("Preferences", style = MaterialTheme.typography.titleMedium)
                         Text("Tim kamu", style = MaterialTheme.typography.bodyMedium)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(
-                                selected = myColor == "w",
-                                onClick = {
-                                    myColor = "w"
-                                    prefs.edit().putString("myColor", myColor).apply()
-                                }
-                            )
-                            Text("Saya Putih", modifier = Modifier.padding(end = 16.dp))
-                            RadioButton(
-                                selected = myColor == "b",
-                                onClick = {
-                                    myColor = "b"
-                                    prefs.edit().putString("myColor", myColor).apply()
-                                }
-                            )
-                            Text("Saya Hitam")
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            listOf("Putih" to "w", "Hitam" to "b").forEachIndexed { index, (label, value) ->
+                                SegmentedButton(
+                                    selected = myColor == value,
+                                    onClick = {
+                                        myColor = value
+                                        prefs.edit().putString("myColor", value).apply()
+                                    },
+                                    shape = SegmentedButtonDefaults.itemShape(index, 2)
+                                ) { Text(label) }
+                            }
                         }
                         Text("Tema warna", style = MaterialTheme.typography.bodyMedium)
-                        listOf("Klasik", "Hijau", "Neon").forEach { t ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                RadioButton(
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("Klasik", "Hijau", "Neon").forEach { t ->
+                                FilterChip(
                                     selected = theme == t,
                                     onClick = {
                                         theme = t
                                         prefs.edit().putString("theme", t).apply()
-                                    }
+                                    },
+                                    label = { Text(t) }
                                 )
-                                Text(t)
                             }
                         }
                         Text("Depth Stockfish: $depth", style = MaterialTheme.typography.bodyMedium)
@@ -315,30 +331,35 @@ private fun DashboardScreen(
             }
 
             item {
-                ElevatedCard(
-                    modifier = Modifier.fillMaxWidth(),
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainer,
                     shape = RoundedCornerShape(16.dp),
-                    elevation = CardDefaults.elevatedCardElevation()
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateContentSize()
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text("About", style = MaterialTheme.typography.titleMedium)
-                        Text("Versi: $version", style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            "GitHub: github.com/thevoidvo-lab/chess-overlay",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.clickable {
-                                context.startActivity(
-                                    Intent(
-                                        Intent.ACTION_VIEW,
-                                        Uri.parse("https://github.com/thevoidvo-lab/chess-overlay")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Versi: $version", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                "  •  GitHub: thevoidvo-lab/chess-overlay",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.clickable {
+                                    context.startActivity(
+                                        Intent(
+                                            Intent.ACTION_VIEW,
+                                            Uri.parse("https://github.com/thevoidvo-lab/chess-overlay")
+                                        )
                                     )
-                                )
-                            }
-                        )
+                                }
+                            )
+                        }
                         Text(
                             "Overlay papan catur manual untuk analisis posisi sendiri/belajar/main vs engine.",
                             style = MaterialTheme.typography.bodySmall,
@@ -349,9 +370,4 @@ private fun DashboardScreen(
             }
         }
     }
-}
-
-@Suppress("DEPRECATION")
-private fun packageManagerVersion(context: android.content.Context): String {
-    return context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.1.0"
 }
