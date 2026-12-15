@@ -48,6 +48,8 @@ class OverlayService : Service() {
     private var bottomHandle: ImageButton? = null
     private var miniIcon: TextView? = null
     private var teamButton: ImageButton? = null
+    private var analyzeButton: ImageButton? = null
+    private var analyzing = false
     private var lp: WindowManager.LayoutParams? = null
     private var fabBarView: LinearLayout? = null
     private var fabBarParams: WindowManager.LayoutParams? = null
@@ -119,8 +121,8 @@ class OverlayService : Service() {
             contentDescription = desc
             scaleType = android.widget.ImageView.ScaleType.CENTER
             setBackgroundResource(R.drawable.bg_control_ripple)
-            minimumWidth = (40 * density).toInt()
-            minimumHeight = (40 * density).toInt()
+            minimumWidth = (48 * density).toInt()
+            minimumHeight = (48 * density).toInt()
             val pad = (8 * density).toInt()
             setPadding(pad, pad, pad, pad)
             setOnClickListener { onClick() }
@@ -171,25 +173,41 @@ class OverlayService : Service() {
         Toast.makeText(this, if (myColor == "w") "Kamu: Putih" else "Kamu: Hitam", Toast.LENGTH_SHORT).show()
     }
 
-    private fun analyze() {
+    private fun analyze() = analyze(manual = true)
+
+    private fun maybeAutoAnalyze(fen: String) {
+        if (!prefs.getBoolean("autoAnalyze", false)) return
+        if (analyzing) return
+        val turn = fen.split(" ").getOrNull(1) ?: "w"
+        if (turn != myColor) return
+        analyze(manual = false)
+    }
+
+    private fun analyze(manual: Boolean) {
+        if (analyzing) return
         val fen = boardView?.currentFen() ?: return
         val turn = fen.split(" ").getOrNull(1) ?: "w"
         if (turn != myColor) {
-            Toast.makeText(this, "Bukan giliran lo. Tunggu musuh jalan.", Toast.LENGTH_SHORT).show()
+            if (manual) Toast.makeText(this, "Bukan giliran lo. Tunggu musuh jalan.", Toast.LENGTH_SHORT).show()
             return
         }
         val baseUrl = prefs.getString("vpsBaseUrl", "")?.trim().orEmpty()
         if (baseUrl.isBlank()) {
-            Toast.makeText(this, "Set VPS base URL dulu di MainActivity", Toast.LENGTH_LONG).show()
+            if (manual) Toast.makeText(this, "Set VPS base URL dulu di MainActivity", Toast.LENGTH_LONG).show()
             return
         }
+        analyzing = true
+        analyzeButton?.isEnabled = false
         boardView?.clearBestMoveArrow()
-        Toast.makeText(this, "Analyzing...", Toast.LENGTH_SHORT).show()
+        if (manual) Toast.makeText(this, "Analyzing...", Toast.LENGTH_SHORT).show()
+        val depth = prefs.getInt("depth", 12)
         scope.launch {
-            val result = StockfishClient(baseUrl).analyze(fen, prefs.getInt("depth", 12))
+            val result = StockfishClient(baseUrl).analyze(fen, depth)
             withContext(Dispatchers.Main) {
+                analyzing = false
+                analyzeButton?.isEnabled = true
                 if (result == null) {
-                    Toast.makeText(this@OverlayService, "VPS gak bisa dihubungi / tidak ada bestMove", Toast.LENGTH_LONG).show()
+                    if (manual) Toast.makeText(this@OverlayService, "VPS gak bisa dihubungi / tidak ada bestMove", Toast.LENGTH_LONG).show()
                 } else {
                     boardView?.setBestMoveArrow(result.from, result.to)
                     val score = if (result.mate != null) "mate ${result.mate}" else "cp ${result.scoreCp}"
@@ -215,12 +233,13 @@ class OverlayService : Service() {
         currentBoardSize = prefs.getInt("sizePx", (320 * density).toInt()).coerceIn(minSize, maxSize)
 
         boardView = BoardView(this)
+        boardView?.onMovePlayed = { fen -> maybeAutoAnalyze(fen) }
         val undoButton = makeControl(R.drawable.ic_undo, "Undo") { boardView?.undo() }
         val redoButton = makeControl(R.drawable.ic_redo, "Redo") { boardView?.redo() }
         val minimizeButton = makeControl(R.drawable.ic_minimize, "Minimize") { setMinimized(!isMinimized, true) }
         val lockButton = makeControl(R.drawable.ic_lock, "Lock") { setLocked(true) }
         teamButton = makeControl(if (myColor == "w") R.drawable.ic_team_w else R.drawable.ic_team_b, "Team") { toggleTeam() }
-        val analyzeButton = makeControl(R.drawable.ic_analyze, "Analyze") { analyze() }
+        analyzeButton = makeControl(R.drawable.ic_analyze, "Analyze") { analyze() }
         val copyButton = makeControl(R.drawable.ic_copy, "Copy FEN") { copyFen() }
         val loadButton = makeControl(R.drawable.ic_load, "Load FEN") { loadFenFromClipboard() }
         val closeButton = makeControl(R.drawable.ic_close, "Close") { stopSelf() }
@@ -229,8 +248,9 @@ class OverlayService : Service() {
             orientation = LinearLayout.HORIZONTAL
             background = GradientDrawable().apply {
                 cornerRadius = 12 * density
-                setColor(Color.argb(0xAA, 0x1C, 0x1B, 0x1F))
+                setColor(Color.argb(0xE6, 0x1E, 0x1E, 0x1E))
             }
+            elevation = 6f
             val pad = (4 * density).toInt()
             setPadding(pad, pad, pad, pad)
             addView(undoButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
@@ -455,7 +475,7 @@ class OverlayService : Service() {
             val startW = params.width
             val startH = params.height
             val animator = ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 180
+                duration = 300
                 addUpdateListener {
                     val f = it.animatedValue as Float
                     params.width = (startW + (targetW - startW) * f).toInt()

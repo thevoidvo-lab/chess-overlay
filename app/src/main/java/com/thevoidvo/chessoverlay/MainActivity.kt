@@ -16,16 +16,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -114,6 +118,7 @@ private fun DashboardScreen(
     var myColor by remember { mutableStateOf(prefs.getString("myColor", "w") ?: "w") }
     var theme by remember { mutableStateOf(prefs.getString("theme", "Klasik") ?: "Klasik") }
     var depth by remember { mutableStateOf(prefs.getInt("depth", 12)) }
+    var autoAnalyze by remember { mutableStateOf(prefs.getBoolean("autoAnalyze", false)) }
     var overlayRunning by remember { mutableStateOf(false) }
     val version = remember {
         try {
@@ -150,7 +155,11 @@ private fun DashboardScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                ElevatedCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    elevation = CardDefaults.elevatedCardElevation()
+                ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -162,6 +171,15 @@ private fun DashboardScreen(
                             label = { Text("URL VPS") },
                             placeholder = { Text("https://xxxxx.trycloudflare.com") },
                             singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_link), contentDescription = "link") },
+                            trailingIcon = {
+                                if (url.isNotEmpty()) {
+                                    IconButton(onClick = { url = "" }) {
+                                        Icon(painterResource(R.drawable.ic_clear), contentDescription = "clear")
+                                    }
+                                }
+                            },
                             modifier = Modifier.fillMaxWidth()
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -186,7 +204,11 @@ private fun DashboardScreen(
             }
 
             item {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                ElevatedCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    elevation = CardDefaults.elevatedCardElevation()
+                ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -226,7 +248,11 @@ private fun DashboardScreen(
             }
 
             item {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                ElevatedCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    elevation = CardDefaults.elevatedCardElevation()
+                ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -274,12 +300,26 @@ private fun DashboardScreen(
                             valueRange = 8f..18f,
                             steps = 9
                         )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(
+                                checked = autoAnalyze,
+                                onCheckedChange = {
+                                    autoAnalyze = it
+                                    prefs.edit().putBoolean("autoAnalyze", it).apply()
+                                }
+                            )
+                            Text("Auto Analyze", modifier = Modifier.padding(start = 8.dp))
+                        }
                     }
                 }
             }
 
             item {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                ElevatedCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    elevation = CardDefaults.elevatedCardElevation()
+                ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)

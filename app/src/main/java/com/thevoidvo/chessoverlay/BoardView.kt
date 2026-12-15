@@ -1,5 +1,6 @@
 package com.thevoidvo.chessoverlay
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -37,6 +38,8 @@ class BoardView @JvmOverloads constructor(
     private val redoStack = ArrayDeque<Move>()
     private val pictures = EnumMap<Piece, Picture>(Piece::class.java)
     private var theme = "Klasik"
+    var onMovePlayed: ((fen: String) -> Unit)? = null
+    private var arrowAnimator: ValueAnimator? = null
 
     private val lightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFFF0D9B5.toInt()
@@ -165,6 +168,7 @@ class BoardView @JvmOverloads constructor(
                 selected = null
                 legalTargets = emptySet()
                 arrow = null
+                onMovePlayed?.invoke(board.getFen())
             } else {
                 selected = null
                 legalTargets = emptySet()
@@ -211,11 +215,24 @@ class BoardView @JvmOverloads constructor(
 
     fun setBestMoveArrow(fromSq: String, toSq: String) {
         arrow = sqToIndex(fromSq) to sqToIndex(toSq)
+        arrowAnimator?.cancel()
+        arrowPaint.alpha = 0
+        val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 300
+            addUpdateListener {
+                arrowPaint.alpha = (it.animatedValue as Float * 204).toInt()
+                invalidate()
+            }
+        }
+        arrowAnimator = animator
+        animator.start()
         invalidate()
     }
 
     fun clearBestMoveArrow() {
+        arrowAnimator?.cancel()
         arrow = null
+        arrowPaint.alpha = 0
         invalidate()
     }
 
@@ -256,7 +273,7 @@ class BoardView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val radius = 12 * resources.displayMetrics.density
+        val radius = 8 * resources.displayMetrics.density
         val boardSize = minOf(width, height).toFloat()
         val cell = boardSize / 8f
 
