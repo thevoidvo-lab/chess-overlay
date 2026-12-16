@@ -284,9 +284,9 @@ class OverlayService : Service() {
             overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
             addView(
                 topBarView,
-                HorizontalScrollView.LayoutParams(
-                    HorizontalScrollView.LayoutParams.WRAP_CONTENT,
-                    HorizontalScrollView.LayoutParams.MATCH_PARENT
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
                 )
             )
         }
