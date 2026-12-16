@@ -368,7 +368,41 @@ class OverlayService : Service() {
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.argb(0xCC, 0x10, 0x18, 0x28))
             visibility = View.GONE
-            setOnClickListener { setMinimized(false, true) }
+            // Drag ikon kecil = pindah posisi window; tap singkat = buka kembali.
+            // Dipasang di sini karena root listener sengaja return false saat minimized.
+            val slop = (12 * density).toInt()
+            var downRawX = 0f
+            var downRawY = 0f
+            var startX = 0
+            var startY = 0
+            setOnTouchListener { _, event ->
+                when (event.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        downRawX = event.rawX
+                        downRawY = event.rawY
+                        startX = lp?.x ?: 0
+                        startY = lp?.y ?: 0
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        lp?.let { p ->
+                            p.x = startX + (event.rawX - downRawX).toInt()
+                            p.y = startY + (event.rawY - downRawY).toInt()
+                            getSystemService(WindowManager::class.java).updateViewLayout(rootView, p)
+                            updateFabBarPosition()
+                        }
+                        true
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        val dragged = abs(event.rawX - downRawX) >= slop ||
+                            abs(event.rawY - downRawY) >= slop
+                        if (!dragged) setMinimized(false, true)
+                        savePrefs()
+                        true
+                    }
+                    else -> false
+                }
+            }
         }
 
         val root = FrameLayout(this).apply {
