@@ -24,6 +24,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -65,7 +66,7 @@ class OverlayService : Service() {
     private var boardContainer: FrameLayout? = null
     private var boardView: BoardView? = null
     private var bottomHandle: ImageButton? = null
-    private var miniIcon: TextView? = null
+    private var miniIcon: ImageView? = null
     private var teamButton: ImageButton? = null
     private var analyzeButton: ImageButton? = null
     private var analyzing = false
@@ -428,12 +429,21 @@ class OverlayService : Service() {
             addView(bottomHandle)
         }
 
-        miniIcon = TextView(this).apply {
-            text = "♞"
-            textSize = 26f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.argb(0xCC, 0x10, 0x18, 0x28))
+        // Icon mini pakai vector drawable (BUKAN glyph unicode "♞" yang dulu),
+        // karena banyak font device tidak punya glyph U+265E sehingga icon
+        // termakan/blank pas overlay diminimize. Background rounded + stroke
+        // tipis biar icon jelas kelihatan di atas app lain.
+        miniIcon = ImageView(this).apply {
+            setImageResource(R.drawable.ic_stat_chess)
+            contentDescription = "Buka overlay"
+            scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+            val pad = (10 * density).toInt()
+            setPadding(pad, pad, pad, pad)
+            background = GradientDrawable().apply {
+                cornerRadius = 24 * density
+                setColor(Color.argb(0xE6, 0x10, 0x18, 0x28))
+                setStroke((1 * density).toInt(), Color.argb(0x66, 0xFF, 0xFF, 0xFF))
+            }
             visibility = View.GONE
             // Drag ikon kecil = pindah posisi window; tap singkat = buka kembali.
             // Dipasang di sini karena root listener sengaja return false saat minimized.
