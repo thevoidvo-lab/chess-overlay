@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icon buku terbuka buat tombol Opening Explorer. Simple, polos. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,6 C10,4.5 7,4 4,4 L4,19 C7,19 10,19.5 12,21 C14,19.5 17,19 20,19 L20,4 C17,4 14,4.5 12,6 Z" />
+    <path
+        android:pathData="M12,6 L12,21"
+        android:strokeColor="#FF1E1E1E"
+        android:strokeWidth="1.2" />
+</vector>

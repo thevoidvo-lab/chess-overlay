@@ -29,12 +29,17 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import com.thevoidvo.chessoverlay.net.StockfishClient
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlin.math.abs
 
 class OverlayService : Service() {
@@ -63,6 +68,7 @@ class OverlayService : Service() {
     private var topBarBackground: GradientDrawable? = null
     private val topBarButtons = mutableListOf<ImageButton>()
     private var lockedBadge: TextView? = null
+    private var statusBadge: TextView? = null
     private var boardContainer: FrameLayout? = null
     private var boardView: BoardView? = null
     private var bottomHandle: ImageButton? = null
@@ -289,6 +295,7 @@ class OverlayService : Service() {
 
         boardView = BoardView(this)
         boardView?.onMovePlayed = { fen -> maybeAutoAnalyze(fen) }
+        boardView?.onStatusChanged = { s -> updateStatusBadge(s) }
         boardView?.setFlip(myColor == "b")
         val undoButton = makeControl(R.drawable.ic_undo, "Undo langkah terakhir") { boardView?.undo() }
         val redoButton = makeControl(R.drawable.ic_redo, "Redo langkah yang di-undo") { boardView?.redo() }
@@ -304,6 +311,7 @@ class OverlayService : Service() {
         val loadButton = makeControl(R.drawable.ic_load, "Load FEN dari clipboard") { loadFenFromClipboard() }
         val resetButton = makeControl(R.drawable.ic_refresh, "Reset papan ke posisi awal") { confirmResetBoard() }
         val closeButton = makeControl(R.drawable.ic_close, "Tutup overlay") { stopSelf() }
+        val explorerButton = makeControl(R.drawable.ic_book, "Opening explorer (book lokal + Lichess)") { openExplorer() }
 
         // Simpan semua tombol top bar supaya bisa di-disable secara visual saat locked.
         // listOfNotNull karena analyzeButton/teamButton bertipe nullable (ImageButton?).
@@ -311,7 +319,8 @@ class OverlayService : Service() {
         topBarButtons.addAll(
             listOfNotNull(
                 undoButton, redoButton, analyzeButton, teamButton, flipButton,
-                copyButton, loadButton, lockButton, minimizeButton, resetButton, closeButton
+                copyButton, loadButton, lockButton, minimizeButton, resetButton, closeButton,
+                explorerButton
             )
         )
 
@@ -336,6 +345,7 @@ class OverlayService : Service() {
             addView(minimizeButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(resetButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(closeButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
+            addView(explorerButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
         }
 
         // Saat lebar overlay diperkecil, konten top bar tetap selebar seluruh tombol.
@@ -386,6 +396,32 @@ class OverlayService : Service() {
 
         boardContainer = FrameLayout(this).apply {
             addView(boardView, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+            // Badge status (CHECK / CHECKMATE / STALEMATE / DRAW) nempel di pojok
+            // kanan atas papan. Teks polos (tanpa glyph unicode) biar selalu render.
+            val badge = TextView(this@OverlayService).apply {
+                setTextColor(Color.WHITE)
+                textSize = 12f
+                setTypeface(android.graphics.Typeface.DEFAULT_BOLD)
+                val bp = (5 * density).toInt()
+                setPadding(bp * 2, bp, bp * 2, bp)
+                background = GradientDrawable().apply {
+                    cornerRadius = 10 * density
+                    setColor(Color.argb(0xF2, 0xC6, 0x28, 0x28))
+                }
+                visibility = View.GONE
+            }
+            statusBadge = badge
+            addView(
+                badge,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.TOP or Gravity.END
+                ).also {
+                    it.marginEnd = (8 * density).toInt()
+                    it.marginTop = (8 * density).toInt()
+                }
+            )
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, currentBoardSize)
         }
 
@@ -694,6 +730,120 @@ class OverlayService : Service() {
             updateFabBarPosition()
         }
         savePrefs()
+    }
+
+    /** Badge pojok kanan atas papan: CHECK / CHECKMATE / STALEMATE / DRAW. */
+    private fun updateStatusBadge(status: String?) {
+        val b = statusBadge ?: return
+        if (status == null) {
+            b.visibility = View.GONE
+            return
+        }
+        b.text = when (status) {
+            "CHECKMATE" -> "CHECKMATE"
+            "CHECK" -> "CHECK!"
+            "STALEMATE" -> "STALEMATE"
+            else -> "DRAW"
+        }
+        val color = when (status) {
+            "CHECKMATE" -> Color.argb(0xF2, 0xC6, 0x28, 0x28)
+            "CHECK" -> Color.argb(0xF2, 0xE6, 0x51, 0x00)
+            "STALEMATE" -> Color.argb(0xF2, 0x54, 0x6E, 0x7A)
+            else -> Color.argb(0xF2, 0x61, 0x61, 0x61)
+        }
+        (b.background as? GradientDrawable)?.setColor(color)
+        b.visibility = View.VISIBLE
+    }
+
+    private class OpeningInfo(val name: String, val eco: String?)
+    private class LineStats(val white: Int, val draws: Int, val black: Int)
+
+    /**
+     * Opening explorer: gabung info book lokal (assets/openings.json, selalu
+     * offline) + stats Lichess (best-effort; endpoint explorer.lichess.ovh kadang
+     * memblokir klien non-browser, jadi gagal = cukup book lokal).
+     */
+    private fun openExplorer() {
+        val uci = boardView?.uciMoves().orEmpty()
+        if (uci.isBlank()) {
+            Toast.makeText(this, "Belum ada langkah buat ditanyain", Toast.LENGTH_SHORT).show()
+            return
+        }
+        scope.launch {
+            val stats = withContext(Dispatchers.IO) { fetchExplorerStats(uci) }
+            val book = withContext(Dispatchers.IO) { findBookOpening(uci) }
+            withContext(Dispatchers.Main) { showExplorerDialog(book, stats) }
+        }
+    }
+
+    private fun fetchExplorerStats(uci: String): LineStats? = try {
+        val client = OkHttpClient.Builder()
+            .connectTimeout(8, TimeUnit.SECONDS)
+            .readTimeout(10, TimeUnit.SECONDS)
+            .build()
+        val req = Request.Builder()
+            .url("https://explorer.lichess.ovh/lichess?moves=$uci&topGames=0&recentGames=0")
+            .header("User-Agent", "chess-manual-overlay/0.1.0 (android)")
+            .header("Accept", "application/json")
+            .build()
+        client.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) return null
+            val obj = JSONObject(resp.body?.string().orEmpty())
+            LineStats(obj.optInt("white", 0), obj.optInt("draws", 0), obj.optInt("black", 0))
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    /** Cari opening terpanjang di book lokal yang cocok sebagai prefix langkah user. */
+    private fun findBookOpening(uci: String): OpeningInfo? = try {
+        val text = assets.open("openings.json").bufferedReader().use { it.readText() }
+        val arr = JSONArray(text)
+        val userStr = uci.replace(",", "")
+        var best: OpeningInfo? = null
+        var bestLen = -1
+        for (i in 0 until arr.length()) {
+            val obj = arr.getJSONObject(i)
+            val seq = obj.getJSONArray("uci")
+            val sb = StringBuilder()
+            for (j in 0 until seq.length()) sb.append(seq.getString(j))
+            val entryStr = sb.toString()
+            if (entryStr.length > bestLen && userStr.startsWith(entryStr)) {
+                best = OpeningInfo(
+                    obj.optString("name", "?"),
+                    obj.optString("eco", "").ifBlank { null }
+                )
+                bestLen = entryStr.length
+            }
+        }
+        best
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun showExplorerDialog(book: OpeningInfo?, stats: LineStats?) {
+        val sb = StringBuilder()
+        if (book != null) {
+            sb.append(book.name)
+            if (book.eco != null) sb.append(" (").append(book.eco).append(")")
+            sb.append('\n')
+        }
+        if (stats != null) {
+            sb.append("Game di line ini — Putih ").append(stats.white)
+                .append(" • Remis ").append(stats.draws)
+                .append(" • Hitam ").append(stats.black)
+                .append("\n(sumber: Lichess explorer)")
+        } else if (book == null) {
+            sb.append("Gak ketemu opening yang cocok buat langkah lo.")
+            sb.append("\nStats Lichess juga gak bisa diambil (jaringan/blokir).")
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Opening Explorer")
+            .setMessage(sb.toString().trim())
+            .setPositiveButton("Tutup", null)
+            .create()
+        dialog.window?.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+        dialog.show()
     }
 
     private fun removeOverlay() {

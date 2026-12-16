@@ -183,6 +183,7 @@ private fun DashboardScreen(
             "Flip: balik papan supaya sisi kamu di bawah",
             "Copy FEN: copy FEN ke clipboard",
             "Load FEN: load FEN dari clipboard",
+            "Explorer: nama opening + stats dari langkah lo",
             "Lock: kunci overlay (anti-missclick)",
             "Unlock: buka kunci overlay",
             "Minimize: kecilkan overlay",

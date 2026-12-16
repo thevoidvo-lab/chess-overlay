@@ -41,6 +41,8 @@ class BoardView @JvmOverloads constructor(
     private var flip = false
     val isFlipped: Boolean get() = flip
     var onMovePlayed: ((fen: String) -> Unit)? = null
+    /** Status posisi: "CHECK" / "CHECKMATE" / "STALEMATE" / "DRAW" / null. */
+    var onStatusChanged: ((String?) -> Unit)? = null
     private var arrowAnimator: ValueAnimator? = null
 
     private val lightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -57,6 +59,11 @@ class BoardView @JvmOverloads constructor(
     }
     private val targetPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.argb(80, 0, 200, 0)
+        style = Paint.Style.FILL
+    }
+    // Highlight langkah terakhir (oranye, beda dari highlight kuning saat selected).
+    private val lastMovePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(110, 255, 152, 0)
         style = Paint.Style.FILL
     }
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -168,6 +175,7 @@ class BoardView @JvmOverloads constructor(
                 legalTargets = emptySet()
                 arrow = null
                 onMovePlayed?.invoke(board.getFen())
+                onStatusChanged?.invoke(currentStatus())
             } else {
                 selected = null
                 legalTargets = emptySet()
@@ -184,6 +192,7 @@ class BoardView @JvmOverloads constructor(
             selected = null
             legalTargets = emptySet()
             arrow = null
+            onStatusChanged?.invoke(currentStatus())
             invalidate()
         }
     }
@@ -196,6 +205,7 @@ class BoardView @JvmOverloads constructor(
             selected = null
             legalTargets = emptySet()
             arrow = null
+            onStatusChanged?.invoke(currentStatus())
             invalidate()
         }
     }
@@ -209,7 +219,36 @@ class BoardView @JvmOverloads constructor(
         selected = null
         legalTargets = emptySet()
         arrow = null
+        onStatusChanged?.invoke(currentStatus())
         invalidate()
+    }
+
+    /** Deteksi status posisi: checkmate / stalemate / check / draw. */
+    private fun currentStatus(): String? = try {
+        when {
+            board.isMated() -> "CHECKMATE"
+            board.isStaleMate() -> "STALEMATE"
+            board.isKingAttacked() -> "CHECK"
+            board.isDraw() -> "DRAW"
+            else -> null
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    /** Riwayat langkah dalam UCI (mis. "e2e4,c7c5") buat opening explorer. */
+    fun uciMoves(): String = history.joinToString(",") { mv ->
+        val promo = if (mv.promotion != Piece.NONE) {
+            val n = mv.promotion.name.lowercase()
+            when {
+                n.contains("queen") -> "q"
+                n.contains("knight") -> "n"
+                n.contains("rook") -> "r"
+                n.contains("bishop") -> "b"
+                else -> ""
+            }
+        } else ""
+        "${mv.from.name.lowercase()}${mv.to.name.lowercase()}$promo"
     }
 
     fun setBestMoveArrow(fromSq: String, toSq: String) {
@@ -291,6 +330,14 @@ class BoardView @JvmOverloads constructor(
                 val paint = if ((row + col) % 2 == 0) lightPaint else darkPaint
                 canvas.drawRect(col * cell, row * cell, (col + 1) * cell, (row + 1) * cell, paint)
             }
+        }
+
+        // Highlight kotak asal-tujuan langkah terakhir (dari history).
+        history.lastOrNull()?.let { mv ->
+            val (c1, r1) = squareToColRow(mv.from)
+            val (c2, r2) = squareToColRow(mv.to)
+            canvas.drawRect(c1 * cell, r1 * cell, (c1 + 1) * cell, (r1 + 1) * cell, lastMovePaint)
+            canvas.drawRect(c2 * cell, r2 * cell, (c2 + 1) * cell, (r2 + 1) * cell, lastMovePaint)
         }
 
         selected?.let { sq ->
