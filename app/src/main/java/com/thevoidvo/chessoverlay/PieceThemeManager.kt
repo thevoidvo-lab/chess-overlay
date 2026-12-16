@@ -85,11 +85,12 @@ object PieceThemeManager {
             return SVG.getFromAsset(context.assets, "$ASSETS_ROOT/$theme/$file.svg")
         } catch (_: Exception) {
         }
-        // 2) filesDir (tema download/user).
+        // 2) filesDir (tema download/user). androidsvg 1.4 tidak punya getFromFile,
+        // jadi baca isi file lalu parse dari string.
         val f = File(downloadedDir(context, theme), "$file.svg")
         if (f.isFile) {
             return try {
-                SVG.getFromFile(f)
+                SVG.getFromString(f.readText())
             } catch (_: Exception) {
                 null
             }
