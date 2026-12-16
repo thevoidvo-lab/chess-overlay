@@ -51,6 +51,9 @@ class OverlayService : Service() {
     private var rootView: FrameLayout? = null
     private var normalContent: LinearLayout? = null
     private var topBarView: LinearLayout? = null
+    private var topBarBackground: GradientDrawable? = null
+    private val topBarButtons = mutableListOf<ImageButton>()
+    private var lockedBadge: TextView? = null
     private var boardContainer: FrameLayout? = null
     private var boardView: BoardView? = null
     private var bottomHandle: ImageButton? = null
@@ -286,12 +289,22 @@ class OverlayService : Service() {
         val resetButton = makeControl(R.drawable.ic_refresh, "Reset papan ke posisi awal") { confirmResetBoard() }
         val closeButton = makeControl(R.drawable.ic_close, "Tutup overlay") { stopSelf() }
 
+        // Simpan semua tombol top bar supaya bisa di-disable secara visual saat locked.
+        topBarButtons.clear()
+        topBarButtons.addAll(
+            listOf(
+                undoButton, redoButton, analyzeButton, teamButton, flipButton,
+                copyButton, loadButton, lockButton, minimizeButton, resetButton, closeButton
+            )
+        )
+
         topBarView = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            background = GradientDrawable().apply {
+            topBarBackground = GradientDrawable().apply {
                 cornerRadius = 12 * density
                 setColor(Color.argb(0xE6, 0x1E, 0x1E, 0x1E))
             }
+            background = topBarBackground
             elevation = 6f
             // Tanpa padding ekstra: tombol 48dp harus muat pas di topBarPx 48dp,
             // kalau tidak tombol ter-crop dan kelihatan "ilang".
@@ -319,6 +332,37 @@ class OverlayService : Service() {
                 FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.WRAP_CONTENT,
                     FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+        }
+
+        // Badge "LOCKED" ditumpuk di atas top bar (tidak ikut scroll) supaya status kunci
+        // jelas terlihat. Window memang NOT_TOUCHABLE saat locked, jadi badge murni indikator.
+        val lockedBadgeView = TextView(this).apply {
+            text = "🔒 LOCKED"
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.argb(0xF2, 0x55, 0x55, 0x55))
+            val bp = (10 * density).toInt()
+            setPadding(bp * 2, bp, bp * 2, bp)
+            visibility = View.GONE
+        }
+        lockedBadge = lockedBadgeView
+        val topBarFrame = FrameLayout(this).apply {
+            addView(
+                topBarScroll,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+            addView(
+                lockedBadgeView,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER
                 )
             )
         }
@@ -363,7 +407,7 @@ class OverlayService : Service() {
                 cornerRadius = 12 * density
                 setColor(Color.argb(0xCC, 0x00, 0x00, 0x00))
             }
-            addView(topBarScroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, topBarPx))
+            addView(topBarFrame, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, topBarPx))
             addView(boardContainer)
             addView(bottomHandle)
         }
@@ -485,6 +529,24 @@ class OverlayService : Service() {
         }
         if (isLocked) showFabBar() else hideFabBar()
         updateFabBarPosition()
+        // Terapkan tampilan locked/unlocked sesuai state tersimpan saat rebuild.
+        applyLockedUi(isLocked)
+    }
+
+    /**
+     * Mengubah tampilan top bar saat overlay dikunci:
+     * background jadi abu gelap, semua tombol di-disable (visual), dan badge
+     * "LOCKED" muncul. Unlock tetap lewat FAB bar (window terpisah yang touchable).
+     */
+    private fun applyLockedUi(locked: Boolean) {
+        topBarBackground?.setColor(
+            if (locked) Color.argb(0xF2, 0x55, 0x55, 0x55) else Color.argb(0xE6, 0x1E, 0x1E, 0x1E)
+        )
+        topBarButtons.forEach { btn ->
+            btn.isEnabled = !locked
+            btn.alpha = if (locked) 0.35f else 1f
+        }
+        lockedBadge?.visibility = if (locked) View.VISIBLE else View.GONE
     }
 
     private fun applySize(newSize: Int) {
@@ -506,6 +568,8 @@ class OverlayService : Service() {
             params.flags = if (locked) baseFlags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE else baseFlags
             getSystemService(WindowManager::class.java).updateViewLayout(rootView, params)
         }
+        // Ubah tampilan top bar: abu gelap + tombol disabled + badge LOCKED.
+        applyLockedUi(locked)
         if (locked) showFabBar() else hideFabBar()
         savePrefs()
     }
