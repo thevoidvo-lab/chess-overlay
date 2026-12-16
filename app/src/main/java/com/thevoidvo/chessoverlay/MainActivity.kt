@@ -111,7 +111,10 @@ class MainActivity : ComponentActivity() {
             requestOverlayPermission()
             return
         }
-        startForegroundService(Intent(this, OverlayService::class.java))
+        startForegroundService(
+            Intent(this, OverlayService::class.java)
+                .putExtra(OverlayService.EXTRA_RESTART, true)
+        )
         Toast.makeText(this, "Overlay dimulai", Toast.LENGTH_SHORT).show()
     }
 

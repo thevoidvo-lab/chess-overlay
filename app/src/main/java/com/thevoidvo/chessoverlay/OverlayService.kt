@@ -40,6 +40,7 @@ class OverlayService : Service() {
     companion object {
         private const val START_FEN =
             "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+        const val EXTRA_RESTART = "restart"
     }
 
     private val channelId = "overlay_service"
@@ -89,6 +90,12 @@ class OverlayService : Service() {
         if (!Settings.canDrawOverlays(this)) {
             stopSelf()
             return START_NOT_STICKY
+        }
+        // Extra "restart" dari MainActivity = paksa build ulang overlay supaya UI
+        // terbaru (tombol reset, top bar scroll) selalu ke-render, bukan UI service lama.
+        if (intent?.getBooleanExtra(EXTRA_RESTART, false) == true) {
+            removeOverlay()
+            removeFabBar()
         }
         showOverlay()
         return START_STICKY
@@ -286,8 +293,8 @@ class OverlayService : Service() {
                 setColor(Color.argb(0xE6, 0x1E, 0x1E, 0x1E))
             }
             elevation = 6f
-            val pad = (4 * density).toInt()
-            setPadding(pad, pad, pad, pad)
+            // Tanpa padding ekstra: tombol 48dp harus muat pas di topBarPx 48dp,
+            // kalau tidak tombol ter-crop dan kelihatan "ilang".
             addView(undoButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(redoButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(analyzeButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
@@ -446,7 +453,12 @@ class OverlayService : Service() {
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (abs(event.rawX - downRawX) < touchSlop && abs(event.rawY - downRawY) < touchSlop) {
+                    // Tap hanya dihitung sebagai langkah papan kalau benar-benar di area
+                    // papan (di bawah top bar), bukan di top bar/toolbar.
+                    if (event.y >= topBarPx &&
+                        abs(event.rawX - downRawX) < touchSlop &&
+                        abs(event.rawY - downRawY) < touchSlop
+                    ) {
                         val cell = currentBoardSize / 8f
                         val col = (event.x / cell).toInt().coerceIn(0, 7)
                         val row = ((event.y - topBarPx) / cell).toInt().coerceIn(0, 7)
