@@ -3,6 +3,7 @@ package com.thevoidvo.chessoverlay
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
+import android.app.AlertDialog
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -36,6 +37,11 @@ import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 class OverlayService : Service() {
+    companion object {
+        private const val START_FEN =
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+    }
+
     private val channelId = "overlay_service"
     private val notificationId = 1001
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -171,6 +177,23 @@ class OverlayService : Service() {
         }
     }
 
+    private fun confirmResetBoard() {
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Reset papan")
+            .setMessage("Reset papan ke posisi awal?")
+            .setPositiveButton("Ya, Reset") { _, _ ->
+                boardView?.loadFen(START_FEN)
+                Toast.makeText(this, "Papan direset ke posisi awal", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Batal", null)
+            .create()
+
+        // Dialog dibuat dari Service, jadi tipe window harus overlay agar bisa
+        // tampil di atas aplikasi lain tanpa Activity token.
+        dialog.window?.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+        dialog.show()
+    }
+
     private fun toggleTeam() {
         myColor = if (myColor == "w") "b" else "w"
         teamButton?.setImageResource(if (myColor == "w") R.drawable.ic_team_w else R.drawable.ic_team_b)
@@ -253,6 +276,7 @@ class OverlayService : Service() {
         analyzeButton = makeControl(R.drawable.ic_analyze, "Tanya Stockfish langkah terbaik") { analyze() }
         val copyButton = makeControl(R.drawable.ic_copy, "Copy FEN ke clipboard") { copyFen() }
         val loadButton = makeControl(R.drawable.ic_load, "Load FEN dari clipboard") { loadFenFromClipboard() }
+        val resetButton = makeControl(R.drawable.ic_refresh, "Reset papan ke posisi awal") { confirmResetBoard() }
         val closeButton = makeControl(R.drawable.ic_close, "Tutup overlay") { stopSelf() }
 
         topBarView = LinearLayout(this).apply {
@@ -273,6 +297,7 @@ class OverlayService : Service() {
             addView(loadButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(lockButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(minimizeButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
+            addView(resetButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(closeButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
         }
 
