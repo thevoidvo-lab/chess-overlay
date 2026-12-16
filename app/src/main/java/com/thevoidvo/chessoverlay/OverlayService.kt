@@ -21,6 +21,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -227,7 +228,7 @@ class OverlayService : Service() {
         if (rootView != null) return
         val windowManager = getSystemService(WindowManager::class.java)
         density = resources.displayMetrics.density
-        topBarPx = (44 * density).toInt()
+        topBarPx = (48 * density).toInt()
         bottomPx = (28 * density).toInt()
         miniPx = (48 * density).toInt()
         fabPx = (36 * density).toInt()
@@ -270,12 +271,24 @@ class OverlayService : Service() {
             addView(flipButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(copyButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(loadButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
-            val spacer = View(this@OverlayService)
-            addView(spacer, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
             addView(lockButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(minimizeButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(closeButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
-            setOnTouchListener { _, _ -> true }
+        }
+
+        // Saat lebar overlay diperkecil, konten top bar tetap selebar seluruh tombol.
+        // User bisa scroll horizontal untuk mencapai tombol di ujung, termasuk Minimize/Close.
+        val topBarScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = true
+            isFillViewport = true
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            addView(
+                topBarView,
+                HorizontalScrollView.LayoutParams(
+                    HorizontalScrollView.LayoutParams.WRAP_CONTENT,
+                    HorizontalScrollView.LayoutParams.MATCH_PARENT
+                )
+            )
         }
 
         boardContainer = FrameLayout(this).apply {
@@ -318,7 +331,7 @@ class OverlayService : Service() {
                 cornerRadius = 12 * density
                 setColor(Color.argb(0xCC, 0x00, 0x00, 0x00))
             }
-            addView(topBarView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, topBarPx))
+            addView(topBarScroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, topBarPx))
             addView(boardContainer)
             addView(bottomHandle)
         }
