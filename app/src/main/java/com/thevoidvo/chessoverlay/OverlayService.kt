@@ -290,9 +290,10 @@ class OverlayService : Service() {
         val closeButton = makeControl(R.drawable.ic_close, "Tutup overlay") { stopSelf() }
 
         // Simpan semua tombol top bar supaya bisa di-disable secara visual saat locked.
+        // listOfNotNull karena analyzeButton/teamButton bertipe nullable (ImageButton?).
         topBarButtons.clear()
         topBarButtons.addAll(
-            listOf(
+            listOfNotNull(
                 undoButton, redoButton, analyzeButton, teamButton, flipButton,
                 copyButton, loadButton, lockButton, minimizeButton, resetButton, closeButton
             )
