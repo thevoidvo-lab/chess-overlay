@@ -418,8 +418,10 @@ class OverlayService : Service() {
                     FrameLayout.LayoutParams.WRAP_CONTENT,
                     Gravity.TOP or Gravity.END
                 ).also {
-                    it.marginEnd = (8 * density).toInt()
-                    it.marginTop = (8 * density).toInt()
+                    // setMargins(left, top, right, bottom): nempel pojok kanan-atas
+                    // dengan margin 8dp.
+                    val m = (8 * density).toInt()
+                    it.setMargins(0, m, m, 0)
                 }
             )
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, currentBoardSize)
