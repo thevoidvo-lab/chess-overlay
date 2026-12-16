@@ -11,7 +11,6 @@ import android.graphics.RectF
 import android.text.TextPaint
 import android.util.AttributeSet
 import android.view.View
-import com.caverock.androidsvg.SVG
 import com.github.bhlangonijr.chesslib.Board
 import com.github.bhlangonijr.chesslib.Piece
 import com.github.bhlangonijr.chesslib.Square
@@ -22,8 +21,8 @@ import kotlin.math.max
 
 /**
  * Papan catur interaktif pakai View biasa + Canvas + chesslib.
- * Bidak di-render dari SVG cburnett via AndroidSVG; fallback unicode kalau aset tidak ada.
- * Tidak pakai Compose di dalam Service.
+ * Bidak di-render dari SVG tema bidak aktif via AndroidSVG (lihat PieceThemeManager);
+ * fallback unicode kalau tema gagal load. Tidak pakai Compose di dalam Service.
  */
 class BoardView @JvmOverloads constructor(
     context: Context,
@@ -38,6 +37,7 @@ class BoardView @JvmOverloads constructor(
     private val redoStack = ArrayDeque<Move>()
     private val pictures = EnumMap<Piece, Picture>(Piece::class.java)
     private var theme = "Klasik"
+    private var pieceTheme = PieceThemeManager.DEFAULT_THEME
     private var flip = false
     val isFlipped: Boolean get() = flip
     var onMovePlayed: ((fen: String) -> Unit)? = null
@@ -75,15 +75,24 @@ class BoardView @JvmOverloads constructor(
     }
 
     init {
+        val prefs = context.getSharedPreferences("chess_overlay_prefs", Context.MODE_PRIVATE)
+        pieceTheme = prefs.getString("pieceTheme", PieceThemeManager.DEFAULT_THEME)
+            ?: PieceThemeManager.DEFAULT_THEME
         loadPictures()
-        theme = context.getSharedPreferences("chess_overlay_prefs", Context.MODE_PRIVATE)
-            .getString("theme", "Klasik") ?: "Klasik"
+        theme = prefs.getString("theme", "Klasik") ?: "Klasik"
         applyTheme(theme)
     }
 
     fun setTheme(name: String) {
         theme = name
         applyTheme(name)
+        invalidate()
+    }
+
+    /** Ganti set bidak (tema SVG) langsung tanpa rebuild: reload Picture + invalidate. */
+    fun setPieceTheme(name: String) {
+        pieceTheme = name
+        loadPictures()
         invalidate()
     }
 
@@ -109,32 +118,15 @@ class BoardView @JvmOverloads constructor(
         }
     }
 
-    private fun fileFor(piece: Piece): String = when (piece) {
-        Piece.WHITE_PAWN -> "wP"
-        Piece.WHITE_KNIGHT -> "wN"
-        Piece.WHITE_BISHOP -> "wB"
-        Piece.WHITE_ROOK -> "wR"
-        Piece.WHITE_QUEEN -> "wQ"
-        Piece.WHITE_KING -> "wK"
-        Piece.BLACK_PAWN -> "bP"
-        Piece.BLACK_KNIGHT -> "bN"
-        Piece.BLACK_BISHOP -> "bB"
-        Piece.BLACK_ROOK -> "bR"
-        Piece.BLACK_QUEEN -> "bQ"
-        Piece.BLACK_KING -> "bK"
-        else -> "wP"
-    }
-
+    /**
+     * Load bidak dari tema aktif (assets ATAU filesDir/themes, lihat PieceThemeManager).
+     * Kalau tema gagal (<12 bidak), PieceThemeManager fallback ke cburnett;
+     * kalau cburnett juga gagal, onDraw pakai unicode fallback per bidak.
+     */
     private fun loadPictures() {
-        for (piece in Piece.values()) {
-            if (piece == Piece.NONE) continue
-            try {
-                val svg = SVG.getFromAsset(context.assets, "themes/cburnett/${fileFor(piece)}.svg")
-                pictures[piece] = svg.renderToPicture()
-            } catch (_: Exception) {
-                // fallback ke unicode saat onDraw
-            }
-        }
+        pictures.clear()
+        val (loaded, _) = PieceThemeManager.loadActivePictures(context, pieceTheme)
+        pictures.putAll(loaded)
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {

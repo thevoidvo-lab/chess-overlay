@@ -41,6 +41,9 @@ class OverlayService : Service() {
         private const val START_FEN =
             "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
         const val EXTRA_RESTART = "restart"
+
+        /** Ganti set bidak live: kirim nama tema, BoardView reload tanpa rebuild overlay. */
+        const val EXTRA_PIECE_THEME = "pieceTheme"
     }
 
     private val channelId = "overlay_service"
@@ -101,6 +104,11 @@ class OverlayService : Service() {
             removeFabBar()
         }
         showOverlay()
+        // Ganti set bidak live: MainActivity simpan prefs "pieceTheme" dulu, lalu kirim
+        // intent ini; BoardView reload SVG tema baru + invalidate tanpa rebuild app.
+        intent?.getStringExtra(EXTRA_PIECE_THEME)?.let { name ->
+            if (name.isNotBlank()) boardView?.setPieceTheme(name)
+        }
         return START_STICKY
     }
 
