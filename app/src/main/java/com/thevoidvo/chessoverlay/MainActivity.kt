@@ -1,5 +1,6 @@
 package com.thevoidvo.chessoverlay
 
+import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
@@ -12,6 +13,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -53,11 +56,13 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +70,23 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Kabari overlay yang sedang hidup supaya ganti set bidak langsung ke-render
+ * (BoardView reload SVG + invalidate) tanpa rebuild app. Kalau service tidak
+ * jalan, cukup simpan di prefs — BoardView akan baca saat overlay berikutnya dibuka.
+ */
+private fun notifyPieceThemeChange(context: Context, theme: String) {
+    if (OverlayService.isRunning) {
+        context.startForegroundService(
+            Intent(context, OverlayService::class.java)
+                .putExtra(OverlayService.EXTRA_PIECE_THEME, theme)
+        )
+    }
+}
 
 class MainActivity : ComponentActivity() {
     private lateinit var prefs: SharedPreferences
@@ -138,6 +160,16 @@ private fun DashboardScreen(
     var savedUrl by remember { mutableStateOf(prefs.getString("vpsBaseUrl", "") ?: "") }
     var myColor by remember { mutableStateOf(prefs.getString("myColor", "w") ?: "w") }
     var theme by remember { mutableStateOf(prefs.getString("theme", "Klasik") ?: "Klasik") }
+    var pieceTheme by remember {
+        mutableStateOf(
+            prefs.getString("pieceTheme", PieceThemeManager.DEFAULT_THEME)
+                ?: PieceThemeManager.DEFAULT_THEME
+        )
+    }
+    var themes by remember { mutableStateOf(PieceThemeManager.listThemes(context)) }
+    var themeUrl by remember { mutableStateOf("") }
+    var downloading by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     var depth by remember { mutableStateOf(prefs.getInt("depth", 12)) }
     var autoAnalyze by remember { mutableStateOf(prefs.getBoolean("autoAnalyze", false)) }
     var overlayRunning by remember { mutableStateOf(false) }
@@ -382,6 +414,83 @@ private fun DashboardScreen(
                                     },
                                     label = { Text(t) }
                                 )
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Style, contentDescription = "Set bidak")
+                            Text("Set bidak", style = MaterialTheme.typography.bodyMedium)
+                        }
+                        // Tema bidak: bawaan (assets) + download (filesDir). Chip horizontal
+                        // supaya muat walau tema numpuk. Ganti tema = live ke overlay.
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            themes.forEach { t ->
+                                FilterChip(
+                                    selected = pieceTheme == t,
+                                    onClick = {
+                                        pieceTheme = t
+                                        prefs.edit().putString("pieceTheme", t).apply()
+                                        notifyPieceThemeChange(context, t)
+                                    },
+                                    label = { Text(t) }
+                                )
+                            }
+                        }
+                        Text(
+                            "Tambah tema dari URL zip (isi: 12 SVG — wP wN wB wR wQ wK bP bN bB bR bQ bK)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.Gray
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                value = themeUrl,
+                                onValueChange = { themeUrl = it },
+                                label = { Text("URL zip tema bidak") },
+                                placeholder = { Text("https://contoh.com/tema.zip") },
+                                singleLine = true,
+                                enabled = !downloading,
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.weight(1f)
+                            )
+                            Button(
+                                onClick = {
+                                    val url = themeUrl.trim()
+                                    if (url.isBlank()) {
+                                        Toast.makeText(context, "Isi URL zip tema dulu", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        downloading = true
+                                        scope.launch {
+                                            val result = withContext(Dispatchers.IO) {
+                                                PieceThemeInstaller.installFromZip(context, url)
+                                            }
+                                            downloading = false
+                                            when (result) {
+                                                is ThemeInstallResult.Success -> {
+                                                    themes = PieceThemeManager.listThemes(context)
+                                                    pieceTheme = result.themeName
+                                                    prefs.edit().putString("pieceTheme", result.themeName).apply()
+                                                    notifyPieceThemeChange(context, result.themeName)
+                                                    Toast.makeText(
+                                                        context,
+                                                        "Tema '${result.themeName}' terpasang",
+                                                        Toast.LENGTH_LONG
+                                                    ).show()
+                                                }
+                                                is ThemeInstallResult.Error -> {
+                                                    Toast.makeText(context, result.message, Toast.LENGTH_LONG).show()
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                enabled = !downloading,
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                                modifier = Modifier.padding(start = 8.dp)
+                            ) {
+                                Text(if (downloading) "Ngunduh..." else "Download")
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

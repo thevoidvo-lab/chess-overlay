@@ -16,6 +16,13 @@ import java.util.EnumMap
  *
  * Tema dianggap valid kalau 12 file bidaknya bisa di-load jadi Picture.
  * Kalau tema aktif gagal (kurang dari 12 bidak), fallback ke [DEFAULT_THEME] (cburnett).
+ *
+ * Tema bawaan (assets/themes/):
+ *  - cburnett : set standar (bawaan sejak awal).
+ *  - minimal  : set ORIGINAL dibuat untuk app ini (geometri sederhana digambar
+ *               sendiri) — bebas dipakai dan dimodifikasi, lihat _license.txt.
+ *  - vintage  : set ORIGINAL dibuat untuk app ini (palet sepia) — bebas dipakai
+ *               dan dimodifikasi, lihat _license.txt.
  */
 object PieceThemeManager {
 

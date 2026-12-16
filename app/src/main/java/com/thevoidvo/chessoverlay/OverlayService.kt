@@ -44,6 +44,11 @@ class OverlayService : Service() {
 
         /** Ganti set bidak live: kirim nama tema, BoardView reload tanpa rebuild overlay. */
         const val EXTRA_PIECE_THEME = "pieceTheme"
+
+        /** True selama service overlay hidup; dipakai MainActivity buat live-update tema. */
+        @Volatile
+        var isRunning = false
+            private set
     }
 
     private val channelId = "overlay_service"
@@ -90,6 +95,7 @@ class OverlayService : Service() {
         myColor = prefs.getString("myColor", "w") ?: "w"
         createNotificationChannel()
         startForeground(notificationId, buildNotification())
+        isRunning = true
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -115,6 +121,7 @@ class OverlayService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        isRunning = false
         removeOverlay()
         removeFabBar()
         scope.cancel()
