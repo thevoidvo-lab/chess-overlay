@@ -8,6 +8,8 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Picture
 import android.graphics.RectF
+import android.os.Handler
+import android.os.Looper
 import android.text.TextPaint
 import android.util.AttributeSet
 import android.view.View
@@ -29,12 +31,26 @@ class BoardView @JvmOverloads constructor(
     attrs: AttributeSet? = null
 ) : View(context, attrs) {
 
+    companion object {
+        private const val START_FEN =
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+    }
+
     private val board = Board()
     private var selected: Square? = null
     private var legalTargets: Set<Square> = emptySet()
     private var arrow: Pair<Int, Int>? = null
     private val history = ArrayDeque<Move>()
     private val redoStack = ArrayDeque<Move>()
+    private var startFen = START_FEN
+    private var replayLine: List<Move>? = null
+    private var replayPos = 0
+    private val handler = Handler(Looper.getMainLooper())
+    private var autoPlayRunnable: Runnable? = null
+    /** pos, total, playing — dipanggil tiap replay maju/mundur/auto-play. */
+    var onReplayChanged: ((Int, Int, Boolean) -> Unit)? = null
+    val hasReplay: Boolean get() = replayLine != null
+    val isAutoPlaying: Boolean get() = autoPlayRunnable != null
     private val pictures = EnumMap<Piece, Picture>(Piece::class.java)
     private var theme = "Klasik"
     private var pieceTheme = PieceThemeManager.DEFAULT_THEME
@@ -152,6 +168,9 @@ class BoardView @JvmOverloads constructor(
     }
 
     fun onSquareTapped(col: Int, row: Int) {
+        // Tap papan saat mode replay = keluar replay dulu (balik ke posisi
+        // akhir game), baru proses tap seperti biasa.
+        if (replayLine != null) endReplay()
         val tapped = toSquare(col, row)
         val sel = selected
         if (sel == null) {
@@ -171,6 +190,10 @@ class BoardView @JvmOverloads constructor(
                 board.doMove(move)
                 history.addLast(move)
                 redoStack.clear()
+                // User main manual = keluar dari mode replay (line tetap tersimpan
+                // di board; replayLine cuma penanda stepping).
+                replayLine = null
+                replayPos = 0
                 selected = null
                 legalTargets = emptySet()
                 arrow = null
@@ -185,6 +208,7 @@ class BoardView @JvmOverloads constructor(
     }
 
     fun undo() {
+        if (replayLine != null) endReplay()
         if (history.isNotEmpty()) {
             val move = history.removeLast()
             board.undoMove()
@@ -214,12 +238,157 @@ class BoardView @JvmOverloads constructor(
 
     fun loadFen(fen: String) {
         board.loadFromFen(fen)
+        startFen = fen.trim()
+        history.clear()
+        redoStack.clear()
+        stopAutoPlay()
+        replayLine = null
+        replayPos = 0
+        selected = null
+        legalTargets = emptySet()
+        arrow = null
+        onStatusChanged?.invoke(currentStatus())
+        onReplayChanged?.invoke(0, 0, false)
+        invalidate()
+    }
+
+    /**
+     * Muat line (daftar UCI, mis. dari gambit.json) sebagai replay dari posisi
+     * awal papan. Papan langsung di-reset ke startFen, replayPos = 0.
+     */
+    fun loadLineFromStart(uciMoves: List<String>) {
+        stopAutoPlay()
+        board.loadFromFen(START_FEN)
+        startFen = START_FEN
+        history.clear()
+        redoStack.clear()
+        selected = null
+        legalTargets = emptySet()
+        arrow = null
+        val parsed = ArrayList<Move>(uciMoves.size)
+        var side = board.getSideToMove()
+        for (u in uciMoves) {
+            val mv = try {
+                Move(u, side)
+            } catch (_: Exception) {
+                break
+            }
+            if (!board.doMove(mv)) break
+            parsed.add(mv)
+            side = board.getSideToMove()
+        }
+        // Kembalikan papan ke posisi awal, line disimpan buat di-step.
+        repeat(parsed.size) { board.undoMove() }
+        replayLine = parsed
+        replayPos = 0
+        onStatusChanged?.invoke(currentStatus())
+        onReplayChanged?.invoke(0, parsed.size, false)
+        invalidate()
+    }
+
+    /** Replay riwayat langkah user dari startFen. False kalau belum ada langkah. */
+    fun startHistoryReplay(): Boolean {
+        if (history.isEmpty()) return false
+        stopAutoPlay()
+        replayLine = history.toList()
+        replayPos = 0
+        board.loadFromFen(startFen)
         history.clear()
         redoStack.clear()
         selected = null
         legalTargets = emptySet()
         arrow = null
         onStatusChanged?.invoke(currentStatus())
+        onReplayChanged?.invoke(0, replayLine?.size ?: 0, false)
+        invalidate()
+        return true
+    }
+
+    private fun syncReplayHistory() {
+        val line = replayLine ?: return
+        history.clear()
+        redoStack.clear()
+        for (i in 0 until replayPos) history.addLast(line[i])
+    }
+
+    /** Satu langkah replay maju. */
+    fun replayNext(): Boolean {
+        val line = replayLine ?: return false
+        if (replayPos >= line.size) return false
+        if (!board.doMove(line[replayPos])) return false
+        replayPos++
+        syncReplayHistory()
+        onStatusChanged?.invoke(currentStatus())
+        onReplayChanged?.invoke(replayPos, line.size, isAutoPlaying)
+        invalidate()
+        return true
+    }
+
+    /** Satu langkah replay mundur. */
+    fun replayPrev(): Boolean {
+        val line = replayLine ?: return false
+        if (replayPos <= 0) return false
+        board.undoMove()
+        replayPos--
+        syncReplayHistory()
+        onStatusChanged?.invoke(currentStatus())
+        onReplayChanged?.invoke(replayPos, line.size, isAutoPlaying)
+        invalidate()
+        return true
+    }
+
+    /** Mulai/stop auto-play replay (satu langkah tiap 700ms). */
+    fun toggleAutoPlay() {
+        val line = replayLine ?: return
+        if (autoPlayRunnable != null) {
+            stopAutoPlay()
+            onReplayChanged?.invoke(replayPos, line.size, false)
+            return
+        }
+        if (replayPos >= line.size) {
+            // Sudah di akhir: ulang dari awal.
+            board.loadFromFen(startFen)
+            replayPos = 0
+            syncReplayHistory()
+            onStatusChanged?.invoke(currentStatus())
+            invalidate()
+        }
+        val size = line.size
+        val runnable = object : Runnable {
+            override fun run() {
+                if (autoPlayRunnable !== this) return
+                if (!replayNext()) {
+                    stopAutoPlay()
+                    onReplayChanged?.invoke(replayPos, size, false)
+                    return
+                }
+                if (replayPos >= size) {
+                    stopAutoPlay()
+                    onReplayChanged?.invoke(replayPos, size, false)
+                    return
+                }
+                onReplayChanged?.invoke(replayPos, size, true)
+                handler.postDelayed(this, 700)
+            }
+        }
+        autoPlayRunnable = runnable
+        onReplayChanged?.invoke(replayPos, size, true)
+        handler.postDelayed(runnable, 400)
+    }
+
+    fun stopAutoPlay() {
+        autoPlayRunnable?.let { handler.removeCallbacks(it) }
+        autoPlayRunnable = null
+    }
+
+    /** Keluar mode replay: papan tetap di posisi sekarang, history ikut posisi
+     *  itu supaya user bisa lanjut main manual dari sini. */
+    fun endReplay() {
+        if (replayLine == null) return
+        stopAutoPlay()
+        syncReplayHistory()
+        replayLine = null
+        onReplayChanged?.invoke(0, 0, false)
         invalidate()
     }
 

@@ -1,0 +1,518 @@
+[
+ {
+  "name": "Alien Gambit",
+  "family": "Caro-Kann",
+  "uci": [
+   "e2e4",
+   "c7c6",
+   "d2d4",
+   "d7d5",
+   "b1c3",
+   "d5e4",
+   "c3e4",
+   "g8f6",
+   "e4g5",
+   "h7h6",
+   "g5f7"
+  ],
+  "desc": "Gambit kuda nyasar ke f7: 5.Ng5 h6 6.Nxf7! Kuda dibuang biar raja hitam kebuka.",
+  "san": [
+   "e4",
+   "c6",
+   "d4",
+   "d5",
+   "Nc3",
+   "dxe4",
+   "Nxe4",
+   "Nf6",
+   "Ng5",
+   "h6",
+   "Nxf7"
+  ]
+ },
+ {
+  "name": "King's Gambit",
+  "family": "King's Pawn",
+  "uci": [
+   "e2e4",
+   "e7e5",
+   "f2f4"
+  ],
+  "desc": "Klasik: korbankan pawn f biar dapet kontrol tengah dan serangan balik cepat.",
+  "san": [
+   "e4",
+   "e5",
+   "f4"
+  ]
+ },
+ {
+  "name": "Evans Gambit",
+  "family": "Italian",
+  "uci": [
+   "e2e4",
+   "e7e5",
+   "g1f3",
+   "b8c6",
+   "f1c4",
+   "f8c5",
+   "b2b4"
+  ],
+  "desc": "Korbankan pawn b buat narik bishop hitam jauh dari tengah, serangan cepat ke c5/f7.",
+  "san": [
+   "e4",
+   "e5",
+   "Nf3",
+   "Nc6",
+   "Bc4",
+   "Bc5",
+   "b4"
+  ]
+ },
+ {
+  "name": "Queen's Gambit",
+  "family": "Queen's Pawn",
+  "uci": [
+   "d2d4",
+   "d7d5",
+   "c2c4"
+  ],
+  "desc": "Tawarin pawn c buat rebut tengah; kalau ditolak tetap dapet tempo.",
+  "san": [
+   "d4",
+   "d5",
+   "c4"
+  ]
+ },
+ {
+  "name": "Queen's Gambit Accepted",
+  "family": "Queen's Pawn",
+  "uci": [
+   "d2d4",
+   "d7d5",
+   "c2c4",
+   "d5c4"
+  ],
+  "desc": "Hitam ambil pawn tapi lepas kontrol tengah — putih dapet tempo e4.",
+  "san": [
+   "d4",
+   "d5",
+   "c4",
+   "dxc4"
+  ]
+ },
+ {
+  "name": "Smith-Morra Gambit",
+  "family": "Sicilian",
+  "uci": [
+   "e2e4",
+   "c7c5",
+   "d2d4",
+   "c5d4",
+   "c2c3"
+  ],
+  "desc": "Lawan Sicilian: buang pawn c buat buka file c dan serang cepat.",
+  "san": [
+   "e4",
+   "c5",
+   "d4",
+   "cxd4",
+   "c3"
+  ]
+ },
+ {
+  "name": "Danish Gambit",
+  "family": "King's Pawn",
+  "uci": [
+   "e2e4",
+   "e7e5",
+   "d2d4",
+   "e5d4",
+   "c2c3"
+  ],
+  "desc": "Dua pawn dikorbankan buat bishop aktif di diagonal c4/f4.",
+  "san": [
+   "e4",
+   "e5",
+   "d4",
+   "exd4",
+   "c3"
+  ]
+ },
+ {
+  "name": "Scotch Gambit",
+  "family": "Scotch",
+  "uci": [
+   "e2e4",
+   "e7e5",
+   "g1f3",
+   "b8c6",
+   "d2d4",
+   "e5d4",
+   "f1c4"
+  ],
+  "desc": "Buka tengah cepat lalu taruh bishop di c4 sambil ngorbankan pawn d.",
+  "san": [
+   "e4",
+   "e5",
+   "Nf3",
+   "Nc6",
+   "d4",
+   "exd4",
+   "Bc4"
+  ]
+ },
+ {
+  "name": "Goring Gambit",
+  "family": "Scotch",
+  "uci": [
+   "e2e4",
+   "e7e5",
+   "g1f3",
+   "b8c6",
+   "d2d4",
+   "e5d4",
+   "c2c3"
+  ],
+  "desc": "Varian Scotch: korbankan pawn c biar dapet pengembangan cepat.",
+  "san": [
+   "e4",
+   "e5",
+   "Nf3",
+   "Nc6",
+   "d4",
+   "exd4",
+   "c3"
+  ]
+ },
+ {
+  "name": "Benko Gambit",
+  "family": "Benoni",
+  "uci": [
+   "d2d4",
+   "g8f6",
+   "c2c4",
+   "c7c5",
+   "d4d5",
+   "b7b5"
+  ],
+  "desc": "Hitam korbankan pawn b di sayap ratu buat tekanan file a/b sepanjang game.",
+  "san": [
+   "d4",
+   "Nf6",
+   "c4",
+   "c5",
+   "d5",
+   "b5"
+  ]
+ },
+ {
+  "name": "Budapest Gambit",
+  "family": "Indian",
+  "uci": [
+   "d2d4",
+   "g8f6",
+   "c2c4",
+   "e7e5"
+  ],
+  "desc": "Hitam tawarin pawn e buat nge-trap/aktivitas cepat; jebakan klasik.",
+  "san": [
+   "d4",
+   "Nf6",
+   "c4",
+   "e5"
+  ]
+ },
+ {
+  "name": "Englund Gambit",
+  "family": "Queen's Pawn",
+  "uci": [
+   "d2d4",
+   "e7e5"
+  ],
+  "desc": "Hitam langsung lempar pawn e; sering jadi jebakan buat yang lengah.",
+  "san": [
+   "d4",
+   "e5"
+  ]
+ },
+ {
+  "name": "Blackmar-Diemer Gambit",
+  "family": "Queen's Pawn",
+  "uci": [
+   "d2d4",
+   "d7d5",
+   "e2e4",
+   "d5e4",
+   "b1c3"
+  ],
+  "desc": "Korbankan pawn e buat serangan cepat f3/Bc4/O-O-O ke raja hitam.",
+  "san": [
+   "d4",
+   "d5",
+   "e4",
+   "dxe4",
+   "Nc3"
+  ]
+ },
+ {
+  "name": "Halloween Gambit",
+  "family": "Four Knights",
+  "uci": [
+   "e2e4",
+   "e7e5",
+   "g1f3",
+   "b8c6",
+   "b1c3",
+   "g8f6",
+   "f3e5"
+  ],
+  "desc": "Kuda dikorbankan di e5 setelah 4...Nxe5 d4 — serangan tempo cepat.",
+  "san": [
+   "e4",
+   "e5",
+   "Nf3",
+   "Nc6",
+   "Nc3",
+   "Nf6",
+   "Nxe5"
+  ]
+ },
+ {
+  "name": "Cochrane Gambit",
+  "family": "Petrov",
+  "uci": [
+   "e2e4",
+   "e7e5",
+   "g1f3",
+   "g8f6",
+   "f3e5"
+  ],
+  "desc": "Petrov versi gila: kuda putih ambil e5 dan rela dibuang demi serangan.",
+  "san": [
+   "e4",
+   "e5",
+   "Nf3",
+   "Nf6",
+   "Nxe5"
+  ]
+ },
+ {
+  "name": "Traxler Counterattack",
+  "family": "Two Knights",
+  "uci": [
+   "e2e4",
+   "e7e5",
+   "g1f3",
+   "b8c6",
+   "f1c4",
+   "g8f6",
+   "f3g5",
+   "f8c5"
+  ],
+  "desc": "Balasan hitam: 4.Bc5! melawan serangan Ng5 dengan serangan balik sendiri.",
+  "san": [
+   "e4",
+   "e5",
+   "Nf3",
+   "Nc6",
+   "Bc4",
+   "Nf6",
+   "Ng5",
+   "Bc5"
+  ]
+ },
+ {
+  "name": "Fried Liver Attack",
+  "family": "Two Knights",
+  "uci": [
+   "e2e4",
+   "e7e5",
+   "g1f3",
+   "b8c6",
+   "f1c4",
+   "g8f6",
+   "f3g5",
+   "d7d5",
+   "e4d5",
+   "f6d5",
+   "g5f7"
+  ],
+  "desc": "Kuda putih terjun ke f7 dan raja hitam dipaksa jalan — serangan legendaris.",
+  "san": [
+   "e4",
+   "e5",
+   "Nf3",
+   "Nc6",
+   "Bc4",
+   "Nf6",
+   "Ng5",
+   "d5",
+   "exd5",
+   "Nxd5",
+   "Nxf7"
+  ]
+ },
+ {
+  "name": "From's Gambit",
+  "family": "Bird",
+  "uci": [
+   "f2f4",
+   "e7e5"
+  ],
+  "desc": "Hitam langsung lawan Bird's Opening dengan pawn e, coba rebut tengah.",
+  "san": [
+   "f4",
+   "e5"
+  ]
+ },
+ {
+  "name": "Vienna Gambit",
+  "family": "Vienna",
+  "uci": [
+   "e2e4",
+   "e7e5",
+   "b1c3",
+   "g8f6",
+   "f2f4"
+  ],
+  "desc": "Korbankan pawn f setelah Nc3 Nf6 buat serangan cepat di f-file.",
+  "san": [
+   "e4",
+   "e5",
+   "Nc3",
+   "Nf6",
+   "f4"
+  ]
+ },
+ {
+  "name": "Wing Gambit",
+  "family": "Sicilian",
+  "uci": [
+   "e2e4",
+   "c7c5",
+   "b2b4"
+  ],
+  "desc": "Lawannya Sicilian: lempar pawn b buat pancing c-pawn dan buka b-file.",
+  "san": [
+   "e4",
+   "c5",
+   "b4"
+  ]
+ },
+ {
+  "name": "Latvian Gambit",
+  "family": "King's Pawn",
+  "uci": [
+   "e2e4",
+   "e7e5",
+   "g1f3",
+   "f7f5"
+  ],
+  "desc": "Hitam banting pawn f; provokatif, sering bikin putih kejebak.",
+  "san": [
+   "e4",
+   "e5",
+   "Nf3",
+   "f5"
+  ]
+ },
+ {
+  "name": "Elephant Gambit",
+  "family": "King's Pawn",
+  "uci": [
+   "e2e4",
+   "e7e5",
+   "g1f3",
+   "d7d5"
+  ],
+  "desc": "Hitam tawarin pawn d buat rebut tengah — kalau salah jawab bisa bahaya.",
+  "san": [
+   "e4",
+   "e5",
+   "Nf3",
+   "d5"
+  ]
+ },
+ {
+  "name": "Falkbeer Countergambit",
+  "family": "King's Gambit",
+  "uci": [
+   "e2e4",
+   "e7e5",
+   "f2f4",
+   "d7d5"
+  ],
+  "desc": "Lawan King's Gambit: hitam balas d5 daripada nerima pawn f.",
+  "san": [
+   "e4",
+   "e5",
+   "f4",
+   "d5"
+  ]
+ },
+ {
+  "name": "Muzio Gambit",
+  "family": "King's Gambit",
+  "uci": [
+   "e2e4",
+   "e7e5",
+   "f2f4",
+   "e5f4",
+   "g1f3",
+   "g7g5",
+   "f1c4",
+   "g5g4",
+   "e1g1"
+  ],
+  "desc": "King's Gambit ekstrem: korbankan kuda & castle buat serangan habis-habisan.",
+  "san": [
+   "e4",
+   "e5",
+   "f4",
+   "exf4",
+   "Nf3",
+   "g5",
+   "Bc4",
+   "g4",
+   "O-O"
+  ]
+ },
+ {
+  "name": "Bishop's Gambit",
+  "family": "King's Gambit",
+  "uci": [
+   "e2e4",
+   "e7e5",
+   "f2f4",
+   "e5f4",
+   "f1c4"
+  ],
+  "desc": "Lawan pawn f hitam dengan bishop di c4; serangan cepat ke f7.",
+  "san": [
+   "e4",
+   "e5",
+   "f4",
+   "exf4",
+   "Bc4"
+  ]
+ },
+ {
+  "name": "Pretty'z Gambit",
+  "family": "Sicilian",
+  "uci": [
+   "e2e4",
+   "c7c5",
+   "d2d4",
+   "c5d4",
+   "g1f3"
+  ],
+  "desc": "Sicilian: korbankan pawn d tapi develop kuda cepat dulu sebelum c3.",
+  "san": [
+   "e4",
+   "c5",
+   "d4",
+   "cxd4",
+   "Nf3"
+  ]
+ }
+]

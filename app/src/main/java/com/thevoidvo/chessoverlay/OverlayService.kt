@@ -72,6 +72,11 @@ class OverlayService : Service() {
     private var boardContainer: FrameLayout? = null
     private var boardView: BoardView? = null
     private var bottomHandle: ImageButton? = null
+    private var replayBar: LinearLayout? = null
+    private var replayInfo: TextView? = null
+    private var playPauseButton: ImageButton? = null
+    private var replayBarPx = 0
+    private var replayBarVisible = false
     private var miniIcon: ImageView? = null
     private var teamButton: ImageButton? = null
     private var analyzeButton: ImageButton? = null
@@ -172,7 +177,8 @@ class OverlayService : Service() {
         }
     }
 
-    private fun normalHeight(): Int = topBarPx + currentBoardSize + bottomPx
+    private fun normalHeight(): Int =
+        topBarPx + currentBoardSize + bottomPx + if (replayBarVisible) replayBarPx else 0
 
     private fun savePrefs() {
         lp?.let {
@@ -281,6 +287,8 @@ class OverlayService : Service() {
 
     private fun showOverlay() {
         if (rootView != null) return
+        // Rebuild overlay = BoardView baru tanpa replay aktif; reset state bar.
+        replayBarVisible = false
         val windowManager = getSystemService(WindowManager::class.java)
         density = resources.displayMetrics.density
         topBarPx = (48 * density).toInt()
@@ -296,6 +304,7 @@ class OverlayService : Service() {
         boardView = BoardView(this)
         boardView?.onMovePlayed = { fen -> maybeAutoAnalyze(fen) }
         boardView?.onStatusChanged = { s -> updateStatusBadge(s) }
+        boardView?.onReplayChanged = { pos, total, playing -> updateReplayUi(pos, total, playing) }
         boardView?.setFlip(myColor == "b")
         val undoButton = makeControl(R.drawable.ic_undo, "Undo langkah terakhir") { boardView?.undo() }
         val redoButton = makeControl(R.drawable.ic_redo, "Redo langkah yang di-undo") { boardView?.redo() }
@@ -312,6 +321,8 @@ class OverlayService : Service() {
         val resetButton = makeControl(R.drawable.ic_refresh, "Reset papan ke posisi awal") { confirmResetBoard() }
         val closeButton = makeControl(R.drawable.ic_close, "Tutup overlay") { stopSelf() }
         val explorerButton = makeControl(R.drawable.ic_book, "Opening explorer (book lokal + Lichess)") { openExplorer() }
+        val gambitButton = makeControl(R.drawable.ic_gambit, "Gambit library (Alien, King's, Evans, dll)") { openGambitLibrary() }
+        val replayButton = makeControl(R.drawable.ic_replay, "Replay riwayat langkah") { startReplayOfHistory() }
 
         // Simpan semua tombol top bar supaya bisa di-disable secara visual saat locked.
         // listOfNotNull karena analyzeButton/teamButton bertipe nullable (ImageButton?).
@@ -320,7 +331,7 @@ class OverlayService : Service() {
             listOfNotNull(
                 undoButton, redoButton, analyzeButton, teamButton, flipButton,
                 copyButton, loadButton, lockButton, minimizeButton, resetButton, closeButton,
-                explorerButton
+                explorerButton, gambitButton, replayButton
             )
         )
 
@@ -346,6 +357,8 @@ class OverlayService : Service() {
             addView(resetButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(closeButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
             addView(explorerButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
+            addView(gambitButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
+            addView(replayButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
         }
 
         // Saat lebar overlay diperkecil, konten top bar tetap selebar seluruh tombol.
@@ -456,6 +469,46 @@ class OverlayService : Service() {
             }
         }
 
+        // Replay bar: kontrol play/pause + prev/next + posisi langkah.
+        // Muncul hanya saat mode replay aktif (lihat updateReplayUi).
+        replayBarPx = (44 * density).toInt()
+        val prevBtn = makeControl(R.drawable.ic_skip_prev, "Replay langkah sebelumnya") {
+            boardView?.stopAutoPlay()
+            boardView?.replayPrev()
+        }
+        val nextBtn = makeControl(R.drawable.ic_skip_next, "Replay langkah berikutnya") {
+            boardView?.stopAutoPlay()
+            boardView?.replayNext()
+        }
+        playPauseButton = makeControl(R.drawable.ic_play, "Play/pause replay") {
+            boardView?.toggleAutoPlay()
+        }
+        val stopReplayBtn = makeControl(R.drawable.ic_close, "Keluar mode replay") {
+            boardView?.endReplay()
+        }
+        val infoView = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            gravity = Gravity.CENTER_VERTICAL
+            maxLines = 1
+            val p = (8 * density).toInt()
+            setPadding(p, 0, p, 0)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+            text = "Replay 0/0"
+        }
+        replayInfo = infoView
+        replayBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(Color.argb(0xCC, 0x10, 0x18, 0x28))
+            addView(prevBtn, LinearLayout.LayoutParams(replayBarPx, replayBarPx))
+            addView(playPauseButton, LinearLayout.LayoutParams(replayBarPx, replayBarPx))
+            addView(nextBtn, LinearLayout.LayoutParams(replayBarPx, replayBarPx))
+            addView(infoView)
+            addView(stopReplayBtn, LinearLayout.LayoutParams(replayBarPx, replayBarPx))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, replayBarPx)
+            visibility = View.GONE
+        }
+
         normalContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
@@ -464,6 +517,7 @@ class OverlayService : Service() {
             }
             addView(topBarFrame, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, topBarPx))
             addView(boardContainer)
+            addView(replayBar)
             addView(bottomHandle)
         }
 
@@ -564,6 +618,7 @@ class OverlayService : Service() {
                     // Tap hanya dihitung sebagai langkah papan kalau benar-benar di area
                     // papan (di bawah top bar), bukan di top bar/toolbar.
                     if (event.y >= topBarPx &&
+                        event.y < topBarPx + currentBoardSize &&
                         abs(event.rawX - downRawX) < touchSlop &&
                         abs(event.rawY - downRawY) < touchSlop
                     ) {
@@ -732,6 +787,83 @@ class OverlayService : Service() {
             updateFabBarPosition()
         }
         savePrefs()
+    }
+
+    /** Update replay bar: tampil/sembunyi + info posisi + ikon play/pause. */
+    private fun updateReplayUi(pos: Int, total: Int, playing: Boolean) {
+        val bar = replayBar ?: return
+        val show = total > 0
+        if (show != replayBarVisible) {
+            replayBarVisible = show
+            bar.visibility = if (show) View.VISIBLE else View.GONE
+            lp?.let { params ->
+                params.height = if (isMinimized) params.height else normalHeight()
+                getSystemService(WindowManager::class.java).updateViewLayout(rootView, params)
+                updateFabBarPosition()
+            }
+        }
+        replayInfo?.text = "Replay $pos/$total"
+        playPauseButton?.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
+    }
+
+    private fun startReplayOfHistory() {
+        val b = boardView ?: return
+        if (!b.startHistoryReplay()) {
+            Toast.makeText(this, "Belum ada langkah buat di-replay", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private class GambitInfo(
+        val name: String,
+        val family: String,
+        val uci: List<String>,
+        val san: List<String>,
+        val desc: String
+    )
+
+    /** Load semua gambit dari assets/gambits.json (26 line tervalidasi). */
+    private fun loadGambits(): List<GambitInfo> = try {
+        val text = assets.open("gambits.json").bufferedReader().use { it.readText() }
+        val arr = JSONArray(text)
+        (0 until arr.length()).map { i ->
+            val obj = arr.getJSONObject(i)
+            val uci = obj.getJSONArray("uci")
+            val san = obj.getJSONArray("san")
+            GambitInfo(
+                obj.optString("name", "?"),
+                obj.optString("family", ""),
+                (0 until uci.length()).map { uci.getString(it) },
+                (0 until san.length()).map { san.getString(it) },
+                obj.optString("desc", "")
+            )
+        }
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    /** Dialog library gambit: pilih satu -> line dimuat ke papan + replay bar
+     *  langsung muncul (posisi 0, tinggal tekan play/next). */
+    private fun openGambitLibrary() {
+        val gambits = loadGambits()
+        if (gambits.isEmpty()) {
+            Toast.makeText(this, "Gagal baca gambits.json", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val labels = gambits.map { g ->
+            val sanStr = g.san.take(8).joinToString(" ")
+            "${g.name}${if (g.family.isNotBlank()) " · ${g.family}" else ""}\n$sanStr"
+        }.toTypedArray()
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Gambit Library (${gambits.size})")
+            .setItems(labels) { _, which ->
+                val g = gambits[which]
+                boardView?.loadLineFromStart(g.uci)
+                Toast.makeText(this, "${g.name} dimuat — tekan play", Toast.LENGTH_SHORT).show()
+            }
+            .setNeutralButton("Tutup", null)
+            .create()
+        dialog.window?.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+        dialog.show()
     }
 
     /** Badge pojok kanan atas papan: CHECK / CHECKMATE / STALEMATE / DRAW. */

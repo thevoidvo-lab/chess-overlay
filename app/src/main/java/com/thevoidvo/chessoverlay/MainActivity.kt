@@ -184,6 +184,8 @@ private fun DashboardScreen(
             "Copy FEN: copy FEN ke clipboard",
             "Load FEN: load FEN dari clipboard",
             "Explorer: nama opening + stats dari langkah lo",
+            "Gambit: library gambit populer (Alien, King's, Evans, dll)",
+            "Replay: putar ulang riwayat langkah (play/pause/next/prev)",
             "Lock: kunci overlay (anti-missclick)",
             "Unlock: buka kunci overlay",
             "Minimize: kecilkan overlay",

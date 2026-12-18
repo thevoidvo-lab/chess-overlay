@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icon replay top bar: panah melingkar (replay ulang). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,5 C7.6,5 4,8.6 4,13 C4,17.4 7.6,21 12,21 C15.2,21 17.9,19.2 19.2,16.6 L17.4,15.7 C16.4,17.7 14.4,19 12,19 C8.7,19 6,16.3 6,13 C6,9.7 8.7,7 12,7 C13.9,7 15.6,7.9 16.7,9.3 L14,12 L19,12 L19,7 L17.5,8.5 C16,6.4 14.1,5 12,5 Z" />
+</vector>
